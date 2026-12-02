@@ -11066,9 +11066,19 @@ const profComms = {
             status: 'pendente',
             criadoEm: Date.now()
         });
+        // Notificação para o popup do professor (lida na próxima abertura do app)
+        await db.collection('notificacoes_prof').add({
+            profId,
+            tipo: 'convocacao',
+            mensagem: `📋 Nova convocação: ${turma} — ${dataExib}${msg ? '\n"' + msg + '"' : ''}`,
+            lida: false,
+            criadoEm: Date.now()
+        });
         // Push para o professor
-        const profDoc = await db.collection(colecao).doc(profId).get();
-        if (profDoc.exists && profDoc.data().fcmToken) {
+        const colecaoToken = auth.currentUser?.id === profId ? 'alunos' : colecao;
+        const profDocAluno = await db.collection('alunos').doc(profId).get();
+        const profDocProf  = profDocAluno.exists ? profDocAluno : await db.collection('professores').doc(profId).get();
+        if (profDocProf.exists && profDocProf.data().fcmToken) {
             push.paraAluno(profId, '📋 Convocação de aula!', `${turma} — ${dataExib}${msg ? ': ' + msg : ''}`);
         }
         document.getElementById('modal-convocacao-prof')?.remove();
@@ -11854,17 +11864,31 @@ const profComms = {
             .where('status', '==', 'pendente')
             .onSnapshot(snap => {
                 if (snap.size > 0) this._mostrarConvocacoesPendentes(snap.docs);
+                else {
+                    const c1 = document.getElementById('painel-convocacoes-recebidas');
+                    const c2 = document.getElementById('dash-convocacoes-prof');
+                    if (c1) c1.style.display = 'none';
+                    if (c2) c2.innerHTML = '';
+                }
                 snap.docChanges().forEach(change => {
                     if (change.type === 'added') {
                         const c = { id: change.doc.id, ...change.doc.data() };
                         setTimeout(() => this._mostrarPopupConvocacaoProf(c), 800);
                     }
                 });
-            });
+            }, err => console.warn('convocacoes_prof listener:', err.message));
     },
 
     _mostrarConvocacoesPendentes(docs) {
-        const container = document.getElementById('painel-convocacoes-recebidas');
+        let container = document.getElementById('painel-convocacoes-recebidas');
+        if (!container) {
+            // Cria o container se não existir (professores da coleção professores)
+            container = document.createElement('div');
+            container.id = 'painel-convocacoes-recebidas';
+            const ref = document.getElementById('area-professor-checkin') || document.getElementById('list-horarios');
+            if (ref) ref.parentNode.insertBefore(container, ref);
+            else document.querySelector('#tab-treino')?.appendChild(container);
+        }
         if (!container) return;
         let html = `<div style="background:#1e3a1a;border:1px solid #10b981;border-radius:10px;padding:12px;margin-bottom:10px;">
             <div style="font-size:0.72rem;font-weight:800;color:#10b981;margin-bottom:8px;">📋 CONVOCAÇÕES PENDENTES</div>`;

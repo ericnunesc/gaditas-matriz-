@@ -10812,6 +10812,10 @@ Qualquer dúvida, entre em contato conosco. 🙏`;
                             </div>
                             <div style="display:flex; flex-direction:column; align-items:flex-end; gap:5px; flex-shrink:0;">
                                 <span style="font-size:0.6rem; color:${statusColor}; font-weight:800;">${statusLabel}</span>
+                                <button onclick="academia.enviarConfirmacaoExp('${e.telefone||''}','${(e.nome||'').replace(/'/g,"\\'")}','${e.turma||''}','${e.data||''}')"
+                                    style="background:#052e16; border:1px solid #25d366; color:#25d366; padding:5px 10px; border-radius:6px; font-size:0.6rem; font-weight:800; cursor:pointer; white-space:nowrap;">
+                                    💬 Confirmar aula
+                                </button>
                                 <button onclick="academia.gerarLinkMatricula('${e.id}')"
                                     style="background:#1e1040; border:1px solid #7c3aed44; color:#a78bfa; padding:5px 10px; border-radius:6px; font-size:0.6rem; font-weight:800; cursor:pointer; white-space:nowrap;">
                                     🔗 Gerar link matrícula
@@ -10842,6 +10846,15 @@ Qualquer dúvida, entre em contato conosco. 🙏`;
         } catch(e) {
             container.innerHTML = `<small style="color:#f43f5e;">Erro ao carregar experimentais: ${e.message}</small>`;
         }
+    },
+
+    enviarConfirmacaoExp(telefone, nome, turma, dataISO) {
+        if (!telefone) return alert('Telefone não informado para este aluno.');
+        const dataFmt = dataISO ? dataISO.split('-').reverse().join('/') : '';
+        const primeiroNome = nome.split(' ')[0];
+        const msg = `Olá, ${primeiroNome}! 😊\n\nSua aula experimental na *Gaditas Academy* está confirmada!\n\n📅 *Data:* ${dataFmt}\n🕐 *Turma:* ${turma}\n\nChegue com um pouco de antecedência. Se tiver qualquer dúvida, estamos à disposição!\n\nOSS! 🥋`;
+        const url = `https://wa.me/55${telefone.replace(/\D/g,'')}?text=${encodeURIComponent(msg)}`;
+        window.open(url, '_blank');
     },
 
     async gerarLinkMatricula(expId) {

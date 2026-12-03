@@ -11086,6 +11086,27 @@ const profComms = {
         this.renderPainelConvocacoes();
     },
 
+    async renotificarPendentes(btn) {
+        if (btn) { btn.disabled = true; btn.textContent = '⏳ Enviando...'; }
+        const snap = await db.collection('convocacoes_prof').where('status','==','pendente').get();
+        if (snap.empty) { alert('Nenhuma convocação pendente encontrada.'); if (btn) { btn.disabled = false; btn.textContent = '🔔 Renotificar pendentes'; } return; }
+        const batch = db.batch();
+        snap.docs.forEach(doc => {
+            const c = doc.data();
+            const ref = db.collection('notificacoes_prof').doc();
+            batch.set(ref, {
+                profId: c.profId,
+                tipo: 'convocacao',
+                mensagem: `📋 Convocação pendente: ${c.turma} — ${c.dataExib}${c.mensagem ? '\n"' + c.mensagem + '"' : ''}`,
+                lida: false,
+                criadoEm: Date.now()
+            });
+        });
+        await batch.commit();
+        alert(`✅ ${snap.size} professor(es) renotificados! O popup aparecerá na próxima vez que abrirem o app.`);
+        if (btn) { btn.disabled = false; btn.textContent = '🔔 Renotificar pendentes'; }
+    },
+
     async renderPainelConvocacoes() {
         const container = document.getElementById('painel-convocacoes-prof');
         if (!container) return;
@@ -11115,7 +11136,8 @@ const profComms = {
                 </div>
             </div>`;
         });
-        container.innerHTML = html || '<p style="color:#64748b;font-size:0.72rem;text-align:center;padding:10px;">Nenhuma convocação ativa.</p>';
+        const btnRenotif = `<button onclick="profComms.renotificarPendentes(this)" style="width:100%;margin-top:8px;padding:8px;background:#1c0f00;border:1px solid #f59e0b;color:#f59e0b;border-radius:8px;font-size:0.62rem;font-weight:800;cursor:pointer;">🔔 Renotificar pendentes</button>`;
+        container.innerHTML = (html || '<p style="color:#64748b;font-size:0.72rem;text-align:center;padding:10px;">Nenhuma convocação ativa.</p>') + btnRenotif;
     },
 
     async _excluirConvocacao(id) {

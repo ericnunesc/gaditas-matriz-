@@ -9008,9 +9008,9 @@ Ele voltará a ser aluno normal.`)) return;
 
         const modal = document.createElement('div');
         modal.id = 'modal-criar-plano';
-        modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:10000;display:flex;flex-direction:column;overflow-y:auto;padding:10px;';
+        modal.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.9);z-index:10000;display:flex;align-items:flex-start;justify-content:center;overflow-y:auto;padding:10px;box-sizing:border-box;';
         modal.innerHTML = `
-        <div style="background:#1e293b;border-radius:16px;padding:16px;max-width:480px;margin:0 auto;width:100%;box-sizing:border-box;">
+        <div style="background:#1e293b;border-radius:16px;padding:16px;max-width:480px;width:100%;box-sizing:border-box;">
             <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;">
                 <div>
                     <div style="font-size:0.6rem;color:#10b981;font-weight:800;letter-spacing:0.5px;">CRIAR PLANO / ASSINATURA RECORRENTE</div>

@@ -730,7 +730,7 @@ const rec = {
 
   async _carregarStatInad() {
     try {
-      const r = await fetch('/api/asaas?endpoint=payments%3FstatusFilter%3DOVERDUE%26limit%3D1');
+      const r = await fetch('/api/asaas?endpoint=payments&status=OVERDUE&limit=1');
       const d = await r.json();
       const total = d.totalCount || 0;
       qs('stat-inad').textContent = total;
@@ -938,7 +938,7 @@ const rec = {
       // Busca todos os pagamentos OVERDUE no Asaas (paginado, até 500)
       let payments = [], offset = 0;
       while (true) {
-        const r = await fetch(`/api/asaas?endpoint=payments%3FstatusFilter%3DOVERDUE%26limit%3D100%26offset%3D${offset}`);
+        const r = await fetch(`/api/asaas?endpoint=payments&status=OVERDUE&limit=100&offset=${offset}`);
         const d = await r.json();
         const items = d.data || [];
         payments = payments.concat(items);

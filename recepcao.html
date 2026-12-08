@@ -1,0 +1,1065 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Recepção — Gaditas Academy</title>
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>
+/* ── RESET & BASE ─────────────────────────────── */
+*{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --bg:#f1f5f9;--white:#ffffff;--surface:#f8fafc;
+  --border:#e2e8f0;--border2:#cbd5e1;
+  --text:#0f172a;--sub:#475569;--muted:#94a3b8;
+  --accent:#ea580c;--accent-light:#fff7ed;--accent-border:#fed7aa;
+  --blue:#2563eb;--blue-light:#eff6ff;--blue-border:#bfdbfe;
+  --green:#16a34a;--green-light:#f0fdf4;--green-border:#bbf7d0;
+  --red:#dc2626;--red-light:#fef2f2;--red-border:#fecaca;
+  --yellow:#d97706;--yellow-light:#fffbeb;--yellow-border:#fde68a;
+  --sidebar-w:220px;
+  --header-h:56px;
+}
+body{font-family:'Inter',system-ui,sans-serif;background:var(--bg);color:var(--text);min-height:100vh;font-size:14px}
+button{cursor:pointer;font-family:inherit}
+input,select{font-family:inherit}
+
+/* ── LOGIN ─────────────────────────────────────── */
+#login-screen{
+  display:flex;align-items:center;justify-content:center;
+  min-height:100vh;background:linear-gradient(135deg,#1e3a5f 0%,#0f172a 100%);
+}
+.login-box{
+  background:#fff;border-radius:16px;padding:40px 36px;width:100%;max-width:380px;
+  box-shadow:0 20px 60px rgba(0,0,0,0.3);
+}
+.login-logo{text-align:center;margin-bottom:28px}
+.login-logo img{height:60px;object-fit:contain}
+.login-logo-text{font-size:1.3rem;font-weight:900;color:#0f172a;margin-top:8px}
+.login-logo-sub{font-size:0.75rem;color:#64748b;font-weight:500;letter-spacing:1px;text-transform:uppercase}
+.login-label{font-size:0.72rem;font-weight:700;color:#374151;margin-bottom:5px;display:block;text-transform:uppercase;letter-spacing:0.5px}
+.login-input{
+  width:100%;border:1.5px solid #d1d5db;border-radius:8px;padding:11px 14px;
+  font-size:0.9rem;color:#111827;outline:none;transition:border-color .15s;margin-bottom:16px;
+}
+.login-input:focus{border-color:#ea580c;box-shadow:0 0 0 3px #fed7aa55}
+.login-btn{
+  width:100%;padding:13px;background:#ea580c;color:#fff;border:none;border-radius:8px;
+  font-size:0.9rem;font-weight:800;letter-spacing:0.5px;transition:background .15s;
+}
+.login-btn:hover{background:#c2410c}
+.login-err{background:#fef2f2;border:1px solid #fecaca;color:#dc2626;border-radius:7px;padding:9px 12px;font-size:0.75rem;font-weight:600;margin-bottom:12px;display:none}
+
+/* ── APP SHELL ─────────────────────────────────── */
+#app{display:none;min-height:100vh}
+
+/* HEADER */
+.header{
+  position:fixed;top:0;left:0;right:0;height:var(--header-h);
+  background:#fff;border-bottom:1px solid var(--border);
+  display:flex;align-items:center;padding:0 20px;gap:16px;z-index:100;
+}
+.header-logo{font-size:1rem;font-weight:900;color:var(--accent);white-space:nowrap}
+.header-academy{font-size:0.75rem;color:var(--sub);font-weight:500}
+.header-sep{flex:1}
+.header-user{display:flex;align-items:center;gap:8px}
+.header-avatar{
+  width:32px;height:32px;border-radius:50%;background:var(--accent);
+  color:#fff;font-weight:800;font-size:0.75rem;display:flex;align-items:center;justify-content:center;
+}
+.header-name{font-size:0.8rem;font-weight:600;color:var(--text)}
+.btn-logout{
+  background:none;border:1px solid var(--border2);color:var(--sub);
+  border-radius:6px;padding:5px 10px;font-size:0.72rem;font-weight:600;
+}
+.btn-logout:hover{background:var(--red-light);color:var(--red);border-color:var(--red-border)}
+
+/* SIDEBAR */
+.sidebar{
+  position:fixed;top:var(--header-h);left:0;bottom:0;width:var(--sidebar-w);
+  background:#fff;border-right:1px solid var(--border);overflow-y:auto;
+  padding:16px 12px;z-index:50;
+}
+.sidebar-section{font-size:0.6rem;font-weight:800;color:var(--muted);letter-spacing:1.5px;text-transform:uppercase;padding:8px 8px 4px}
+.nav-item{
+  display:flex;align-items:center;gap:10px;padding:9px 10px;
+  border-radius:8px;cursor:pointer;transition:all .12s;margin-bottom:2px;
+  font-size:0.82rem;font-weight:500;color:var(--sub);
+  border:none;background:none;width:100%;text-align:left;
+}
+.nav-item:hover{background:var(--bg);color:var(--text)}
+.nav-item.active{background:var(--accent-light);color:var(--accent);font-weight:700}
+.nav-item.active .nav-icon{color:var(--accent)}
+.nav-icon{font-size:1rem;width:20px;text-align:center;flex-shrink:0}
+.nav-badge{
+  margin-left:auto;background:var(--red);color:#fff;
+  font-size:0.6rem;font-weight:800;padding:1px 6px;border-radius:999px;min-width:18px;text-align:center;
+}
+
+/* MAIN */
+.main{
+  margin-left:var(--sidebar-w);margin-top:var(--header-h);
+  padding:28px 28px 60px;min-height:calc(100vh - var(--header-h));
+}
+.page{display:none}
+.page.active{display:block}
+
+/* PAGE HEADER */
+.page-title{font-size:1.4rem;font-weight:800;color:var(--text);margin-bottom:4px}
+.page-sub{font-size:0.78rem;color:var(--sub);margin-bottom:24px}
+
+/* CARDS */
+.card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:20px}
+.card+.card{margin-top:16px}
+.card-title{font-size:0.7rem;font-weight:800;color:var(--muted);letter-spacing:1px;text-transform:uppercase;margin-bottom:14px}
+
+/* GRID */
+.grid4{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;margin-bottom:20px}
+.grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px;margin-bottom:20px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+@media(max-width:900px){.grid4{grid-template-columns:repeat(2,1fr)}.grid3{grid-template-columns:repeat(2,1fr)}}
+
+/* STAT CARD */
+.stat-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px}
+.stat-label{font-size:0.68rem;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px}
+.stat-value{font-size:1.8rem;font-weight:900;color:var(--text);line-height:1}
+.stat-sub{font-size:0.7rem;color:var(--muted);margin-top:4px}
+.stat-card.accent{border-color:var(--accent-border);background:var(--accent-light)}
+.stat-card.accent .stat-value{color:var(--accent)}
+.stat-card.green{border-color:var(--green-border);background:var(--green-light)}
+.stat-card.green .stat-value{color:var(--green)}
+.stat-card.red{border-color:var(--red-border);background:var(--red-light)}
+.stat-card.red .stat-value{color:var(--red)}
+.stat-card.blue{border-color:var(--blue-border);background:var(--blue-light)}
+.stat-card.blue .stat-value{color:var(--blue)}
+
+/* TABLE */
+.tbl{width:100%;border-collapse:collapse}
+.tbl th{font-size:0.65rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;border-bottom:1px solid var(--border);padding:8px 12px;text-align:left}
+.tbl td{padding:11px 12px;border-bottom:1px solid var(--surface);font-size:0.82rem;color:var(--text);vertical-align:middle}
+.tbl tr:last-child td{border-bottom:none}
+.tbl tr:hover td{background:var(--bg)}
+
+/* BADGES */
+.badge{display:inline-flex;align-items:center;gap:4px;font-size:0.65rem;font-weight:700;padding:3px 9px;border-radius:999px}
+.badge-green{background:var(--green-light);color:var(--green);border:1px solid var(--green-border)}
+.badge-red{background:var(--red-light);color:var(--red);border:1px solid var(--red-border)}
+.badge-yellow{background:var(--yellow-light);color:var(--yellow);border:1px solid var(--yellow-border)}
+.badge-blue{background:var(--blue-light);color:var(--blue);border:1px solid var(--blue-border)}
+.badge-gray{background:var(--bg);color:var(--sub);border:1px solid var(--border)}
+
+/* BUTTONS */
+.btn{display:inline-flex;align-items:center;gap:6px;padding:8px 14px;border-radius:8px;font-size:0.78rem;font-weight:700;border:none;transition:all .12s;white-space:nowrap}
+.btn-primary{background:var(--accent);color:#fff}.btn-primary:hover{background:#c2410c}
+.btn-secondary{background:var(--blue-light);color:var(--blue);border:1px solid var(--blue-border)}.btn-secondary:hover{background:var(--blue);color:#fff}
+.btn-green{background:var(--green-light);color:var(--green);border:1px solid var(--green-border)}.btn-green:hover{background:var(--green);color:#fff}
+.btn-ghost{background:transparent;color:var(--sub);border:1px solid var(--border)}.btn-ghost:hover{background:var(--bg)}
+.btn-sm{padding:5px 10px;font-size:0.72rem}
+.btn-danger{background:var(--red-light);color:var(--red);border:1px solid var(--red-border)}.btn-danger:hover{background:var(--red);color:#fff}
+
+/* SEARCH */
+.search-bar{display:flex;gap:8px;margin-bottom:16px}
+.search-input{
+  flex:1;border:1.5px solid var(--border2);border-radius:8px;padding:9px 14px;
+  font-size:0.85rem;color:var(--text);outline:none;background:#fff;transition:border-color .15s;
+}
+.search-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #fed7aa33}
+
+/* MODAL */
+.modal-backdrop{
+  display:none;position:fixed;inset:0;background:rgba(15,23,42,0.5);z-index:200;
+  align-items:center;justify-content:center;padding:20px;
+}
+.modal-backdrop.open{display:flex}
+.modal{background:#fff;border-radius:16px;width:100%;max-width:520px;max-height:90vh;overflow-y:auto;box-shadow:0 20px 60px rgba(0,0,0,0.25)}
+.modal-header{padding:20px 24px 16px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between}
+.modal-title{font-size:1rem;font-weight:800}
+.modal-close{background:none;border:none;font-size:1.2rem;color:var(--muted);cursor:pointer;padding:4px}
+.modal-body{padding:20px 24px}
+.modal-footer{padding:14px 24px;border-top:1px solid var(--border);display:flex;gap:8px;justify-content:flex-end}
+
+/* FORM */
+.form-group{margin-bottom:14px}
+.form-label{display:block;font-size:0.7rem;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:5px}
+.form-input{width:100%;border:1.5px solid var(--border2);border-radius:8px;padding:9px 12px;font-size:0.85rem;outline:none;transition:border-color .15s;background:#fff;color:var(--text)}
+.form-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px #fed7aa33}
+.form-select{width:100%;border:1.5px solid var(--border2);border-radius:8px;padding:9px 12px;font-size:0.85rem;outline:none;background:#fff;color:var(--text)}
+.form-row{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+
+/* ALERT TOAST */
+#toast{
+  position:fixed;bottom:28px;right:28px;z-index:999;
+  background:#1e293b;color:#fff;border-radius:10px;padding:12px 18px;
+  font-size:0.8rem;font-weight:600;box-shadow:0 8px 24px rgba(0,0,0,0.25);
+  transform:translateY(80px);opacity:0;transition:all .25s;pointer-events:none;max-width:300px;
+}
+#toast.show{transform:translateY(0);opacity:1}
+#toast.success{background:#15803d}
+#toast.error{background:#dc2626}
+
+/* ALUNO CARD */
+.aluno-row{
+  display:flex;align-items:center;gap:14px;padding:14px;
+  border:1px solid var(--border);border-radius:10px;background:#fff;
+  cursor:pointer;transition:all .12s;margin-bottom:8px;
+}
+.aluno-row:hover{border-color:var(--accent);box-shadow:0 2px 8px rgba(234,88,12,.1)}
+.aluno-avatar{
+  width:42px;height:42px;border-radius:50%;background:var(--accent);
+  color:#fff;font-weight:800;font-size:1rem;display:flex;align-items:center;justify-content:center;flex-shrink:0;
+}
+.aluno-name{font-size:0.9rem;font-weight:700;color:var(--text)}
+.aluno-info{font-size:0.72rem;color:var(--sub)}
+
+/* FATURA CARD */
+.fatura-card{border:1px solid var(--border);border-radius:10px;padding:14px;margin-bottom:8px;background:#fff}
+.fatura-card.vencida{border-color:var(--red-border);background:var(--red-light)}
+.fatura-card.hoje{border-color:var(--yellow-border);background:var(--yellow-light)}
+.fatura-valor{font-size:1.3rem;font-weight:900}
+.fatura-info{font-size:0.72rem;color:var(--sub);margin-top:2px}
+.fatura-actions{display:flex;gap:6px;margin-top:10px;flex-wrap:wrap}
+
+/* EMPTY STATE */
+.empty{text-align:center;padding:40px 20px;color:var(--muted)}
+.empty-icon{font-size:2.5rem;margin-bottom:8px}
+.empty-text{font-size:0.85rem;font-weight:500}
+
+/* SPINNER */
+.spin{animation:spin 1s linear infinite;display:inline-block}
+@keyframes spin{from{transform:rotate(0)}to{transform:rotate(360deg)}}
+
+/* DIVIDER */
+.divider{border:none;border-top:1px solid var(--border);margin:16px 0}
+
+/* TAG FAIXA */
+.tag-faixa{display:inline-block;font-size:0.65rem;font-weight:700;padding:2px 8px;border-radius:4px;background:#f1f5f9;color:#374151;border:1px solid #d1d5db}
+</style>
+</head>
+<body>
+
+<!-- ══ LOGIN ══════════════════════════════════════════════════════════ -->
+<div id="login-screen">
+  <div class="login-box">
+    <div class="login-logo">
+      <div style="font-size:2.2rem">🥋</div>
+      <div class="login-logo-text">Gaditas Academy</div>
+      <div class="login-logo-sub">Sistema de Recepção</div>
+    </div>
+    <div class="login-err" id="login-err"></div>
+    <label class="login-label">Usuário</label>
+    <input class="login-input" id="login-user" type="text" placeholder="seu.usuario" autocomplete="username">
+    <label class="login-label">Senha</label>
+    <input class="login-input" id="login-pass" type="password" placeholder="••••••••" autocomplete="current-password">
+    <button class="login-btn" id="login-btn" onclick="rec.login()">Entrar</button>
+  </div>
+</div>
+
+<!-- ══ APP ════════════════════════════════════════════════════════════ -->
+<div id="app">
+
+  <!-- HEADER -->
+  <header class="header">
+    <div class="header-logo">🥋 Gaditas</div>
+    <div class="header-academy" style="font-size:0.8rem;color:#94a3b8">Recepção</div>
+    <div class="header-sep"></div>
+    <div class="header-user">
+      <div class="header-avatar" id="hdr-avatar">?</div>
+      <div class="header-name" id="hdr-name">—</div>
+      <button class="btn-logout" onclick="rec.logout()">Sair</button>
+    </div>
+  </header>
+
+  <!-- SIDEBAR -->
+  <nav class="sidebar">
+    <div class="sidebar-section">Principal</div>
+    <button class="nav-item active" onclick="rec.nav('painel')" id="nav-painel">
+      <span class="nav-icon">📊</span> Painel do Dia
+    </button>
+    <button class="nav-item" onclick="rec.nav('alunos')" id="nav-alunos">
+      <span class="nav-icon">👥</span> Alunos
+    </button>
+    <button class="nav-item" onclick="rec.nav('financeiro')" id="nav-financeiro">
+      <span class="nav-icon">💰</span> Financeiro
+      <span class="nav-badge hidden" id="badge-inadimplentes"></span>
+    </button>
+    <div class="sidebar-section" style="margin-top:8px">Operações</div>
+    <button class="nav-item" onclick="rec.nav('matricula')" id="nav-matricula">
+      <span class="nav-icon">📋</span> Matrícula
+    </button>
+    <button class="nav-item" onclick="rec.nav('checkin')" id="nav-checkin">
+      <span class="nav-icon">📆</span> Agenda / Check-in
+    </button>
+  </nav>
+
+  <!-- MAIN -->
+  <main class="main">
+
+    <!-- ── PAINEL DO DIA ───────────────────────── -->
+    <div class="page active" id="page-painel">
+      <div class="page-title">Painel do Dia</div>
+      <div class="page-sub" id="painel-data">Carregando...</div>
+
+      <div class="grid4" id="stats-grid">
+        <div class="stat-card blue">
+          <div class="stat-label">Check-ins Hoje</div>
+          <div class="stat-value" id="stat-checkins">—</div>
+          <div class="stat-sub">presenças registradas</div>
+        </div>
+        <div class="stat-card">
+          <div class="stat-label">Alunos Ativos</div>
+          <div class="stat-value" id="stat-ativos">—</div>
+          <div class="stat-sub">cadastrados</div>
+        </div>
+        <div class="stat-card red">
+          <div class="stat-label">Inadimplentes</div>
+          <div class="stat-value" id="stat-inad">—</div>
+          <div class="stat-sub">com pagamento em atraso</div>
+        </div>
+        <div class="stat-card accent">
+          <div class="stat-label">Vencendo Hoje</div>
+          <div class="stat-value" id="stat-hoje">—</div>
+          <div class="stat-sub">faturas do dia</div>
+        </div>
+      </div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">Próximas Turmas</div>
+          <div id="painel-turmas"><div class="empty"><div class="empty-icon">⏳</div><div class="empty-text">Carregando turmas...</div></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Alertas</div>
+          <div id="painel-alertas"><div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Sem alertas no momento</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── ALUNOS ──────────────────────────────── -->
+    <div class="page" id="page-alunos">
+      <div class="page-title">Alunos</div>
+      <div class="page-sub">Busca, ficha e cadastro de alunos</div>
+
+      <div style="display:flex;gap:10px;margin-bottom:16px;align-items:center">
+        <div class="search-bar" style="margin-bottom:0;flex:1">
+          <input class="search-input" id="aluno-search" type="text" placeholder="🔍  Buscar por nome ou e-mail..." oninput="rec.buscarAlunos()">
+        </div>
+        <button class="btn btn-primary" onclick="rec.abrirModalCadastro()">+ Novo Aluno</button>
+      </div>
+
+      <div id="alunos-lista">
+        <div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">Digite para buscar um aluno</div></div>
+      </div>
+    </div>
+
+    <!-- ── FINANCEIRO ──────────────────────────── -->
+    <div class="page" id="page-financeiro">
+      <div class="page-title">Financeiro</div>
+      <div class="page-sub">Faturas, pagamentos e inadimplência</div>
+
+      <div style="display:flex;gap:10px;margin-bottom:16px;align-items:center">
+        <div class="search-bar" style="margin-bottom:0;flex:1">
+          <input class="search-input" id="fin-search" type="text" placeholder="🔍  Buscar aluno para ver financeiro..." oninput="rec.buscarAlunosFin()">
+        </div>
+        <button class="btn btn-ghost" onclick="rec.verInadimplentes()">📋 Ver inadimplentes</button>
+      </div>
+
+      <div id="fin-resultado">
+        <div class="card">
+          <div class="card-title">Alunos Inadimplentes</div>
+          <div id="inad-lista"><div class="empty"><div class="empty-icon">⏳</div><div class="empty-text">Carregando...</div></div></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── MATRÍCULA ───────────────────────────── -->
+    <div class="page" id="page-matricula">
+      <div class="page-title">Matrícula</div>
+      <div class="page-sub">Novo aluno ou aluno existente</div>
+      <div class="card" style="max-width:600px">
+        <div class="card-title">O que deseja fazer?</div>
+        <div style="display:flex;flex-direction:column;gap:10px;margin-top:4px">
+          <button class="btn btn-primary" style="justify-content:flex-start;padding:16px 20px;font-size:0.9rem" onclick="rec.abrirModalCadastro()">
+            ➕ &nbsp; Cadastrar novo aluno
+          </button>
+          <button class="btn btn-secondary" style="justify-content:flex-start;padding:16px 20px;font-size:0.9rem" onclick="rec.nav('alunos')">
+            🔍 &nbsp; Buscar aluno existente
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ── AGENDA / CHECK-IN ───────────────────── -->
+    <div class="page" id="page-checkin">
+      <div class="page-title">Agenda & Check-in</div>
+      <div class="page-sub">Turmas do dia e presenças</div>
+
+      <div class="grid2">
+        <div class="card">
+          <div class="card-title">Turmas de Hoje</div>
+          <div id="checkin-turmas"><div class="empty"><div class="empty-icon">⏳</div></div></div>
+        </div>
+        <div class="card">
+          <div class="card-title">Presenças Registradas Hoje</div>
+          <div id="checkin-presencas"><div class="empty"><div class="empty-icon">⏳</div></div></div>
+        </div>
+      </div>
+
+      <div class="card" style="margin-top:16px">
+        <div class="card-title">Lançar Presença Manual</div>
+        <div class="form-row" style="align-items:flex-end;gap:10px">
+          <div class="form-group" style="margin-bottom:0;flex:1">
+            <label class="form-label">Buscar aluno</label>
+            <input class="form-input" id="ci-search" type="text" placeholder="Nome do aluno..." oninput="rec.buscarAlunoCI()">
+            <div id="ci-sugestoes" style="border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;background:#fff;display:none;max-height:160px;overflow-y:auto"></div>
+          </div>
+          <div class="form-group" style="margin-bottom:0;width:140px">
+            <label class="form-label">Turma</label>
+            <select class="form-select" id="ci-turma"></select>
+          </div>
+          <button class="btn btn-primary" onclick="rec.lancarPresencaManual()" style="flex-shrink:0">✅ Lançar</button>
+        </div>
+        <div id="ci-aluno-sel" style="margin-top:8px;font-size:0.75rem;color:var(--sub)"></div>
+      </div>
+    </div>
+
+  </main>
+</div>
+
+<!-- ══ MODAL — FICHA DO ALUNO ═════════════════════════════════════════ -->
+<div class="modal-backdrop" id="modal-ficha">
+  <div class="modal" style="max-width:640px">
+    <div class="modal-header">
+      <div class="modal-title" id="ficha-nome">Ficha do Aluno</div>
+      <button class="modal-close" onclick="rec.fecharModal('modal-ficha')">✕</button>
+    </div>
+    <div class="modal-body" id="ficha-body"></div>
+  </div>
+</div>
+
+<!-- ══ MODAL — CADASTRO ═══════════════════════════════════════════════ -->
+<div class="modal-backdrop" id="modal-cadastro">
+  <div class="modal">
+    <div class="modal-header">
+      <div class="modal-title">Novo Aluno</div>
+      <button class="modal-close" onclick="rec.fecharModal('modal-cadastro')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Nome completo *</label>
+          <input class="form-input" id="cad-nome" type="text" placeholder="Nome do aluno">
+        </div>
+        <div class="form-group">
+          <label class="form-label">E-mail *</label>
+          <input class="form-input" id="cad-email" type="email" placeholder="email@exemplo.com">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Telefone</label>
+          <input class="form-input" id="cad-tel" type="tel" placeholder="(11) 99999-9999">
+        </div>
+        <div class="form-group">
+          <label class="form-label">Data de Nascimento</label>
+          <input class="form-input" id="cad-nasc" type="date">
+        </div>
+      </div>
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Modalidade</label>
+          <select class="form-select" id="cad-mod">
+            <option value="jiujitsu">Jiu-Jitsu</option>
+            <option value="muaythai">Muay Thai</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">Faixa inicial</label>
+          <select class="form-select" id="cad-faixa">
+            <option value="Branca">Branca</option>
+            <option value="Azul">Azul</option>
+            <option value="Roxa">Roxa</option>
+            <option value="Marrom">Marrom</option>
+          </select>
+        </div>
+      </div>
+      <div class="form-group">
+        <label class="form-label">CPF</label>
+        <input class="form-input" id="cad-cpf" type="text" placeholder="000.000.000-00">
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="rec.fecharModal('modal-cadastro')">Cancelar</button>
+      <button class="btn btn-primary" onclick="rec.salvarAluno()" id="btn-salvar-aluno">Cadastrar Aluno</button>
+    </div>
+  </div>
+</div>
+
+<!-- ══ MODAL — FINANCEIRO DO ALUNO ═══════════════════════════════════ -->
+<div class="modal-backdrop" id="modal-fin-aluno">
+  <div class="modal" style="max-width:580px">
+    <div class="modal-header">
+      <div class="modal-title" id="fin-aluno-nome">Financeiro</div>
+      <button class="modal-close" onclick="rec.fecharModal('modal-fin-aluno')">✕</button>
+    </div>
+    <div class="modal-body" id="fin-aluno-body">
+      <div class="empty"><div class="spin">⏳</div></div>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div id="toast"></div>
+
+<!-- ══ FIREBASE ═══════════════════════════════════════════════════════ -->
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/9.23.0/firebase-firestore-compat.js"></script>
+
+<script>
+// ── Firebase init ──────────────────────────────────────────────────
+firebase.initializeApp({
+  apiKey: "AIzaSyCMTBh3za1b7JGQ9x9ECsG3VJNPF4hiHsI",
+  authDomain: "gaditasmatriz.firebaseapp.com",
+  projectId: "gaditasmatriz",
+  storageBucket: "gaditasmatriz.firebasestorage.app",
+  messagingSenderId: "166834416988",
+  appId: "1:166834416988:web:2921c95c87c42019282599"
+});
+const db = firebase.firestore();
+
+// ── Helpers ────────────────────────────────────────────────────────
+function toast(msg, type='', dur=3000) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.className = 'show ' + type;
+  clearTimeout(t._t); t._t = setTimeout(() => t.className = '', dur);
+}
+function qs(id) { return document.getElementById(id); }
+function fmt(v) { return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
+function fmtDate(d) { return d ? d.split('-').reverse().join('/') : '—'; }
+function inicial(nome) { return (nome||'?').charAt(0).toUpperCase(); }
+function diasAtraso(dueDate) {
+  const v = new Date(dueDate+'T00:00:00'); v.setHours(0,0,0,0);
+  const h = new Date(); h.setHours(0,0,0,0);
+  return Math.floor((h - v) / 86400000);
+}
+
+// ── Rec app ────────────────────────────────────────────────────────
+const rec = {
+  user: null,
+  _ciAlunoId: null, _ciAlunoNome: null,
+  _finAlunoId: null,
+  _allAlunos: [],
+  _unsubPainel: null,
+
+  // ── LOGIN ──────────────────────────────────────────────────────
+  async login() {
+    const user = qs('login-user').value.trim();
+    const pass = qs('login-pass').value.trim();
+    const err  = qs('login-err');
+    err.style.display = 'none';
+    if (!user || !pass) { err.textContent='Preencha usuário e senha.'; err.style.display='block'; return; }
+    const btn = qs('login-btn');
+    btn.textContent = 'Entrando...'; btn.disabled = true;
+
+    // Verificar no Firestore: coleção recepcao_usuarios ou credenciais do admin
+    try {
+      // Primeiro tenta admin
+      const cfgDoc = await db.collection('configuracoes').doc('admin_config').get();
+      const cfg = cfgDoc.exists ? cfgDoc.data() : {};
+      const adminUser = cfg.user || 'admin';
+      const adminPass = cfg.pass || 'admin';
+      const adminNome = cfg.nome || 'Administrador';
+
+      let logado = false;
+      let nomeLogado = '';
+      let cargoLogado = '';
+
+      if (user === adminUser && pass === adminPass) {
+        logado = true; nomeLogado = adminNome; cargoLogado = 'Admin';
+      } else {
+        // Busca em recepcao_usuarios
+        const snap = await db.collection('recepcao_usuarios').where('usuario','==',user).get();
+        if (!snap.empty) {
+          const u = snap.docs[0].data();
+          if (u.senha === pass && u.ativo !== false) {
+            logado = true; nomeLogado = u.nome || user; cargoLogado = u.cargo || 'Recepção';
+          }
+        }
+      }
+
+      if (!logado) {
+        err.textContent = 'Usuário ou senha incorretos.'; err.style.display = 'block';
+        btn.textContent = 'Entrar'; btn.disabled = false; return;
+      }
+
+      this.user = { nome: nomeLogado, cargo: cargoLogado };
+      qs('hdr-name').textContent = nomeLogado;
+      qs('hdr-avatar').textContent = inicial(nomeLogado);
+      qs('login-screen').style.display = 'none';
+      qs('app').style.display = 'block';
+      this.iniciar();
+
+    } catch(e) {
+      err.textContent = 'Erro ao conectar: ' + e.message; err.style.display = 'block';
+      btn.textContent = 'Entrar'; btn.disabled = false;
+    }
+  },
+
+  logout() {
+    if (this._unsubPainel) { this._unsubPainel(); this._unsubPainel = null; }
+    this.user = null;
+    qs('app').style.display = 'none';
+    qs('login-screen').style.display = 'flex';
+    qs('login-pass').value = '';
+    qs('login-btn').textContent = 'Entrar'; qs('login-btn').disabled = false;
+  },
+
+  // ── INICIAR ────────────────────────────────────────────────────
+  async iniciar() {
+    this.nav('painel');
+    this.carregarPainel();
+    this.carregarAlunos();
+    // Tecla Enter no login
+    document.addEventListener('keydown', e => {
+      if (e.key === 'Enter' && qs('login-screen').style.display !== 'none') rec.login();
+    }, { once: true });
+  },
+
+  // ── NAVEGAÇÃO ──────────────────────────────────────────────────
+  nav(id) {
+    document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+    document.querySelectorAll('.nav-item').forEach(n => n.classList.remove('active'));
+    qs('page-'+id)?.classList.add('active');
+    qs('nav-'+id)?.classList.add('active');
+    if (id === 'checkin') this.carregarCheckin();
+    if (id === 'financeiro') this.verInadimplentes();
+  },
+
+  fecharModal(id) { qs(id).classList.remove('open'); },
+  abrirModal(id) { qs(id).classList.add('open'); },
+
+  // ── PAINEL DO DIA ──────────────────────────────────────────────
+  async carregarPainel() {
+    const hoje = new Date();
+    const opts = { weekday:'long', day:'numeric', month:'long', year:'numeric' };
+    qs('painel-data').textContent = hoje.toLocaleDateString('pt-BR', opts);
+
+    // Check-ins de hoje
+    const inicioHoje = new Date(); inicioHoje.setHours(0,0,0,0);
+    db.collection('checkins').where('data','>=',inicioHoje.getTime())
+      .onSnapshot(snap => { qs('stat-checkins').textContent = snap.size; });
+
+    // Alunos ativos
+    db.collection('alunos').where('status','not-in',['inativo','trancado'])
+      .get().then(snap => { qs('stat-ativos').textContent = snap.size; }).catch(() => {
+        db.collection('alunos').get().then(snap => {
+          const ativos = snap.docs.filter(d => !['inativo','trancado'].includes(d.data().status));
+          qs('stat-ativos').textContent = ativos.length;
+        });
+      });
+
+    // Turmas
+    this.carregarTurmasPainel();
+  },
+
+  async carregarTurmasPainel() {
+    try {
+      const cfg = await db.collection('configuracoes').doc('admin_config').get();
+      const grade = cfg.data()?.gradeHorarios || {};
+      const diaSemana = ['domingo','segunda','terca','quarta','quinta','sexta','sabado'][new Date().getDay()];
+      const turmasHoje = Object.entries(grade)
+        .filter(([k]) => k.toLowerCase().includes(diaSemana) || (grade[k]?.dias||[]).includes(diaSemana));
+
+      const slots = Object.values(grade);
+      const hojeSlots = slots.filter(s => (s.dias||[]).includes(diaSemana));
+
+      let html = '';
+      if (hojeSlots.length === 0) {
+        html = '<div class="empty"><div class="empty-icon">🗓️</div><div class="empty-text">Sem turmas hoje</div></div>';
+      } else {
+        hojeSlots.forEach(s => {
+          html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);">
+            <div>
+              <div style="font-size:0.85rem;font-weight:700">${s.nome||'Turma'}</div>
+              <div style="font-size:0.72rem;color:var(--sub)">${s.inicio||''} – ${s.fim||''}</div>
+            </div>
+            <div style="text-align:right">
+              <span class="badge badge-blue">${s.modalidade||'—'}</span>
+            </div>
+          </div>`;
+        });
+      }
+      // Fallback: busca gradeHorarios diretamente
+      if (!hojeSlots.length && slots.length === 0) {
+        const g2 = cfg.data()?.gradeHorarios;
+        html = '<div class="empty"><div class="empty-icon">🗓️</div><div class="empty-text">Sem turmas configuradas</div></div>';
+      }
+      qs('painel-turmas').innerHTML = html || '<div class="empty"><div class="empty-text">Nenhuma turma hoje</div></div>';
+    } catch(e) {
+      qs('painel-turmas').innerHTML = '<div class="empty"><div class="empty-text">Erro ao carregar turmas</div></div>';
+    }
+  },
+
+  // ── ALUNOS ─────────────────────────────────────────────────────
+  async carregarAlunos() {
+    const snap = await db.collection('alunos').get();
+    this._allAlunos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
+
+    // stats inadimplentes (placeholder — real via Asaas seria lento)
+    const inativos = this._allAlunos.filter(a => a.status === 'trancado').length;
+    qs('stat-inad').textContent = inativos;
+    qs('stat-hoje').textContent = '—';
+    const badge = qs('badge-inadimplentes');
+    if (inativos > 0) { badge.textContent = inativos; badge.classList.remove('hidden'); }
+  },
+
+  buscarAlunos() {
+    const q = qs('aluno-search').value.trim().toLowerCase();
+    const lista = qs('alunos-lista');
+    if (!q) {
+      lista.innerHTML = '<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">Digite para buscar um aluno</div></div>';
+      return;
+    }
+    const res = this._allAlunos.filter(a =>
+      (a.nome||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q)
+    ).slice(0, 20);
+
+    if (!res.length) {
+      lista.innerHTML = '<div class="empty"><div class="empty-icon">😶</div><div class="empty-text">Nenhum aluno encontrado</div></div>';
+      return;
+    }
+    lista.innerHTML = res.map(a => {
+      const status = a.status === 'trancado' ? '<span class="badge badge-red">Trancado</span>' :
+                     a.status === 'inativo'  ? '<span class="badge badge-gray">Inativo</span>' :
+                     '<span class="badge badge-green">Ativo</span>';
+      return `<div class="aluno-row" onclick="rec.abrirFicha('${a.id}')">
+        <div class="aluno-avatar">${inicial(a.nome)}</div>
+        <div style="flex:1;min-width:0">
+          <div class="aluno-name">${a.nome||'—'}</div>
+          <div class="aluno-info">${a.email||''} ${a.telefone ? '· ' + a.telefone : ''}</div>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+          <span class="tag-faixa">${a.faixa||'—'} ${a.grau!=null?'·'+a.grau+'G':''}</span>
+          ${status}
+        </div>
+      </div>`;
+    }).join('');
+  },
+
+  // ── FICHA DO ALUNO ─────────────────────────────────────────────
+  async abrirFicha(id) {
+    this.abrirModal('modal-ficha');
+    qs('ficha-nome').textContent = 'Carregando...';
+    qs('ficha-body').innerHTML = '<div class="empty"><div class="spin">⏳</div></div>';
+
+    const doc = await db.collection('alunos').doc(id).get();
+    const a = doc.data();
+    qs('ficha-nome').textContent = a.nome || 'Aluno';
+
+    const status = a.status === 'trancado' ? '<span class="badge badge-red">Trancado</span>' :
+                   a.status === 'inativo'  ? '<span class="badge badge-gray">Inativo</span>' :
+                   '<span class="badge badge-green">Ativo</span>';
+
+    const nasc = a.nascimento || a.dataNascimento || '';
+    const idade = nasc ? (() => {
+      const d = nasc.includes('/') ? nasc.split('/').reverse().join('-') : nasc;
+      return new Date().getFullYear() - new Date(d).getFullYear() + ' anos';
+    })() : '—';
+
+    qs('ficha-body').innerHTML = `
+      <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)">
+        <div style="width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;font-size:1.4rem;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0">${inicial(a.nome)}</div>
+        <div>
+          <div style="font-size:1.1rem;font-weight:800">${a.nome||'—'}</div>
+          <div style="font-size:0.75rem;color:var(--sub);margin-top:2px">${a.email||'—'}</div>
+          <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">${status} <span class="tag-faixa">${a.faixa||'—'} ${a.grau!=null?'· Grau '+a.grau:''}</span></div>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
+        ${this._fichaItem('📱 Telefone', a.telefone||'—')}
+        ${this._fichaItem('🎂 Idade', idade)}
+        ${this._fichaItem('🥋 Modalidade', a.modalidade||'—')}
+        ${this._fichaItem('📌 CPF', a.cpf||'—')}
+      </div>
+      <hr class="divider">
+      <div style="display:flex;gap:8px;flex-wrap:wrap">
+        <button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${id}','${(a.nome||'').replace(/'/g,'\\\'')}')" >💰 Ver Financeiro</button>
+        ${a.telefone ? `<button class="btn btn-green btn-sm" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 WhatsApp</button>` : ''}
+        <button class="btn btn-ghost btn-sm" onclick="rec.editarAluno('${id}')">✏️ Editar</button>
+      </div>`;
+  },
+
+  _fichaItem(label, val) {
+    return `<div style="background:var(--bg);border-radius:8px;padding:10px 12px">
+      <div style="font-size:0.65rem;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:3px">${label}</div>
+      <div style="font-size:0.85rem;font-weight:600;color:var(--text)">${val}</div>
+    </div>`;
+  },
+
+  // ── FINANCEIRO DO ALUNO ────────────────────────────────────────
+  async abrirFinAluno(alunoId, nome) {
+    this._finAlunoId = alunoId;
+    qs('fin-aluno-nome').textContent = '💰 ' + nome;
+    qs('fin-aluno-body').innerHTML = '<div class="empty"><div class="spin">⏳</div><div class="empty-text" style="margin-top:8px">Buscando faturas...</div></div>';
+    this.abrirModal('modal-fin-aluno');
+
+    // Busca customerId no Firestore
+    const doc = await db.collection('alunos').doc(alunoId).get();
+    const a = doc.data();
+    const cid = a.asaasCustomerId || a.customerId;
+    if (!cid) {
+      qs('fin-aluno-body').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Este aluno não tem cadastro no Asaas</div></div>';
+      return;
+    }
+
+    try {
+      const asaasUrl = '/api/asaas';
+      const [pendentes, pagos] = await Promise.all([
+        fetch(`${asaasUrl}?endpoint=payments&customer=${cid}&status=PENDING&limit=5`).then(r=>r.json()),
+        fetch(`${asaasUrl}?endpoint=payments&customer=${cid}&status=OVERDUE&limit=5`).then(r=>r.json()),
+      ]);
+      const [receb, conf] = await Promise.all([
+        fetch(`${asaasUrl}?endpoint=payments&customer=${cid}&status=RECEIVED&limit=5`).then(r=>r.json()),
+        fetch(`${asaasUrl}?endpoint=payments&customer=${cid}&status=CONFIRMED&limit=5`).then(r=>r.json()),
+      ]);
+
+      const abertas = [...(pendentes.data||[]), ...(pagos.data||[])].sort((a,b)=>new Date(a.dueDate)-new Date(b.dueDate));
+      const pagas   = [...(receb.data||[]), ...(conf.data||[])].sort((a,b)=>new Date(b.dueDate)-new Date(a.dueDate));
+
+      let html = '';
+
+      // Faturas em aberto
+      html += `<div style="font-size:0.65rem;font-weight:800;color:var(--red);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:8px">Faturas em Aberto (${abertas.length})</div>`;
+      if (!abertas.length) {
+        html += '<div style="background:var(--green-light);border:1px solid var(--green-border);border-radius:8px;padding:12px;text-align:center;color:var(--green);font-weight:700;margin-bottom:16px">✅ Sem faturas em aberto!</div>';
+      } else {
+        abertas.forEach(f => {
+          const dias = diasAtraso(f.dueDate);
+          const vencida = dias > 0;
+          const tagCls = vencida ? 'badge-red' : 'badge-yellow';
+          const tagTxt = vencida ? `⚠️ ${dias}d de atraso` : 'A vencer';
+          html += `<div class="fatura-card ${vencida?'vencida':''}">
+            <div style="display:flex;justify-content:space-between;align-items:flex-start">
+              <div>
+                <div class="fatura-valor" style="color:${vencida?'var(--red)':'var(--text)'}">${fmt(f.value)}</div>
+                <div class="fatura-info">Venc: ${fmtDate(f.dueDate)} · ID: ${f.id.substring(0,14)}...</div>
+              </div>
+              <span class="badge ${tagCls}">${tagTxt}</span>
+            </div>
+            <div class="fatura-actions">
+              <button class="btn btn-secondary btn-sm" onclick="rec.copiarPix('${f.id}',this)">📋 Copiar PIX</button>
+              <button class="btn btn-green btn-sm" onclick="rec.receberEspecie('${f.id}',${f.value})">💵 Espécie</button>
+            </div>
+          </div>`;
+        });
+      }
+
+      // Pagamentos recentes
+      if (pagas.length) {
+        html += `<div style="font-size:0.65rem;font-weight:800;color:var(--green);text-transform:uppercase;letter-spacing:0.5px;margin:16px 0 8px">Pagamentos Recentes</div>`;
+        pagas.forEach(f => {
+          html += `<div style="display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:var(--green-light);border:1px solid var(--green-border);border-radius:8px;margin-bottom:6px">
+            <div>
+              <div style="font-size:0.85rem;font-weight:700">${fmt(f.value)}</div>
+              <div style="font-size:0.68rem;color:var(--sub)">Ref: ${fmtDate(f.dueDate)}</div>
+            </div>
+            <span class="badge badge-green">PAGO</span>
+          </div>`;
+        });
+      }
+
+      qs('fin-aluno-body').innerHTML = html;
+    } catch(e) {
+      qs('fin-aluno-body').innerHTML = `<div class="empty"><div class="empty-icon">❌</div><div class="empty-text">Erro: ${e.message}</div></div>`;
+    }
+  },
+
+  async copiarPix(faturaId, btn) {
+    const orig = btn.innerHTML; btn.disabled = true; btn.innerHTML = '⏳';
+    try {
+      const r = await fetch(`/api/asaas?endpoint=payments/${encodeURIComponent(faturaId)}/pixQrCode`);
+      const d = await r.json();
+      const payload = d.payload;
+      if (!payload) { toast('PIX não disponível para esta fatura','error'); btn.innerHTML=orig; btn.disabled=false; return; }
+      await navigator.clipboard.writeText(payload);
+      btn.innerHTML = '✅ Copiado!'; btn.style.background='var(--green)'; btn.style.color='#fff';
+      toast('Código PIX copiado!','success');
+      setTimeout(() => { btn.innerHTML=orig; btn.disabled=false; btn.style.background=''; btn.style.color=''; }, 2500);
+    } catch(e) { toast('Erro: ' + e.message,'error'); btn.innerHTML=orig; btn.disabled=false; }
+  },
+
+  async receberEspecie(faturaId, valor) {
+    if (!confirm(`Confirmar recebimento em espécie de ${fmt(valor)}?\n\nIsso dará baixa no Asaas.`)) return;
+    try {
+      const r = await fetch(`/api/asaas?endpoint=payments/${encodeURIComponent(faturaId)}/receiveInCash`, {
+        method: 'POST', headers: {'Content-Type':'application/json'},
+        body: JSON.stringify({ paymentDate: new Date().toISOString().split('T')[0], notifyCustomer: false })
+      });
+      if (r.ok) {
+        toast('✅ Pagamento registrado!','success');
+        if (this._finAlunoId) this.abrirFinAluno(this._finAlunoId, qs('fin-aluno-nome').textContent.replace('💰 ',''));
+      } else { toast('Erro ao registrar','error'); }
+    } catch(e) { toast('Erro: '+e.message,'error'); }
+  },
+
+  // ── INADIMPLENTES ──────────────────────────────────────────────
+  async verInadimplentes() {
+    qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos Inadimplentes</div><div id="inad-lista"><div class="empty"><div class="spin">⏳</div><div class="empty-text" style="margin-top:8px">Buscando...</div></div></div></div>`;
+    const trancados = this._allAlunos.filter(a => a.status === 'trancado');
+    if (!trancados.length) {
+      qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos Inadimplentes</div><div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Nenhum aluno trancado</div></div></div>`;
+      return;
+    }
+    let html = `<table class="tbl"><thead><tr><th>Aluno</th><th>E-mail</th><th>Faixa</th><th>Ações</th></tr></thead><tbody>`;
+    trancados.forEach(a => {
+      html += `<tr>
+        <td><div style="font-weight:700">${a.nome||'—'}</div><div style="font-size:0.68rem;color:var(--sub)">${a.telefone||''}</div></td>
+        <td style="font-size:0.78rem;color:var(--sub)">${a.email||'—'}</td>
+        <td><span class="tag-faixa">${a.faixa||'—'}</span></td>
+        <td style="white-space:nowrap">
+          <button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${a.id}','${(a.nome||'').replace(/'/g,"\\'")}')">💰 Financeiro</button>
+          ${a.telefone?`<button class="btn btn-green btn-sm" style="margin-left:4px" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 Cobrar</button>`:''}
+        </td>
+      </tr>`;
+    });
+    html += '</tbody></table>';
+    qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos com Acesso Trancado (${trancados.length})</div>${html}</div>`;
+  },
+
+  buscarAlunosFin() {
+    const q = qs('fin-search').value.trim().toLowerCase();
+    if (!q) { this.verInadimplentes(); return; }
+    const res = this._allAlunos.filter(a => (a.nome||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q)).slice(0,8);
+    if (!res.length) { qs('fin-resultado').innerHTML = '<div class="empty"><div class="empty-icon">😶</div><div class="empty-text">Nenhum aluno encontrado</div></div>'; return; }
+    qs('fin-resultado').innerHTML = res.map(a => {
+      const status = a.status==='trancado'?'<span class="badge badge-red">Trancado</span>':'<span class="badge badge-green">Ativo</span>';
+      return `<div class="aluno-row" onclick="rec.abrirFinAluno('${a.id}','${(a.nome||'').replace(/'/g,"\\'")}')">
+        <div class="aluno-avatar">${inicial(a.nome)}</div>
+        <div style="flex:1"><div class="aluno-name">${a.nome}</div><div class="aluno-info">${a.email||'—'}</div></div>
+        <div style="display:flex;gap:8px;align-items:center">${status}<button class="btn btn-secondary btn-sm">💰 Ver</button></div>
+      </div>`;
+    }).join('');
+  },
+
+  // ── CADASTRO DE ALUNO ──────────────────────────────────────────
+  abrirModalCadastro() {
+    ['cad-nome','cad-email','cad-tel','cad-cpf'].forEach(id => { const el=qs(id); if(el) el.value=''; });
+    this.abrirModal('modal-cadastro');
+  },
+
+  async salvarAluno() {
+    const nome  = qs('cad-nome').value.trim();
+    const email = qs('cad-email').value.trim();
+    const tel   = qs('cad-tel').value.trim();
+    const nasc  = qs('cad-nasc').value;
+    const mod   = qs('cad-mod').value;
+    const faixa = qs('cad-faixa').value;
+    const cpf   = qs('cad-cpf').value.trim();
+    if (!nome || !email) { toast('Nome e e-mail são obrigatórios','error'); return; }
+
+    const btn = qs('btn-salvar-aluno');
+    btn.textContent = 'Salvando...'; btn.disabled = true;
+    try {
+      await db.collection('alunos').add({
+        nome, email, telefone: tel, nascimento: nasc, modalidade: mod,
+        faixa, grau: 0, cpf, status: 'ativo',
+        criadoEm: new Date().toISOString(), criadoPor: 'recepcao'
+      });
+      toast('✅ Aluno cadastrado!','success');
+      this.fecharModal('modal-cadastro');
+      await this.carregarAlunos();
+    } catch(e) { toast('Erro: '+e.message,'error'); }
+    btn.textContent = 'Cadastrar Aluno'; btn.disabled = false;
+  },
+
+  editarAluno(id) {
+    toast('Edição disponível em breve','');
+  },
+
+  // ── AGENDA / CHECK-IN ──────────────────────────────────────────
+  async carregarCheckin() {
+    // Presenças hoje
+    const inicioHoje = new Date(); inicioHoje.setHours(0,0,0,0);
+    db.collection('checkins').where('data','>=',inicioHoje.getTime())
+      .get().then(snap => {
+        if (!snap.size) { qs('checkin-presencas').innerHTML='<div class="empty"><div class="empty-icon">🤷</div><div class="empty-text">Nenhuma presença registrada ainda</div></div>'; return; }
+        const rows = snap.docs.map(d => {
+          const c = d.data();
+          const hr = c.data ? new Date(c.data).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}) : '—';
+          return `<div style="display:flex;justify-content:space-between;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)">
+            <div style="font-size:0.82rem;font-weight:600">${c.nomeAluno||c.alunoNome||'—'}</div>
+            <span style="font-size:0.72rem;color:var(--sub)">${hr} · ${c.turma||c.slot||'—'}</span>
+          </div>`;
+        }).join('');
+        qs('checkin-presencas').innerHTML = `<div style="font-size:0.72rem;color:var(--sub);margin-bottom:8px">${snap.size} presenças hoje</div>${rows}`;
+      });
+
+    // Preenche select de turma
+    const cfg = await db.collection('configuracoes').doc('admin_config').get();
+    const grade = cfg.data()?.gradeHorarios || {};
+    const sel = qs('ci-turma');
+    sel.innerHTML = '';
+    Object.values(grade).forEach(s => {
+      const opt = document.createElement('option');
+      opt.value = s.nome||s.id||'';
+      opt.textContent = `${s.nome||''} ${s.inicio||''}`;
+      sel.appendChild(opt);
+    });
+    if (!sel.options.length) {
+      const opt = document.createElement('option'); opt.value='geral'; opt.textContent='Aula Geral';
+      sel.appendChild(opt);
+    }
+
+    this.carregarTurmasPainel().catch(()=>{});
+    qs('checkin-turmas').innerHTML = qs('painel-turmas').innerHTML;
+  },
+
+  buscarAlunoCI() {
+    const q = qs('ci-search').value.trim().toLowerCase();
+    const sug = qs('ci-sugestoes');
+    if (!q) { sug.style.display='none'; return; }
+    const res = this._allAlunos.filter(a => (a.nome||'').toLowerCase().includes(q)).slice(0,6);
+    if (!res.length) { sug.style.display='none'; return; }
+    sug.style.display='block';
+    sug.innerHTML = res.map(a =>
+      `<div onclick="rec.selecionarAlunoCI('${a.id}','${(a.nome||'').replace(/'/g,"\\'")}','${a.email||''}')"
+        style="padding:9px 12px;cursor:pointer;font-size:0.82rem;border-bottom:1px solid var(--border)"
+        onmouseover="this.style.background='var(--bg)'" onmouseout="this.style.background=''">
+        <strong>${a.nome}</strong> <span style="color:var(--sub);font-size:0.72rem">${a.faixa||''}</span>
+      </div>`
+    ).join('');
+  },
+
+  selecionarAlunoCI(id, nome, email) {
+    this._ciAlunoId = id; this._ciAlunoNome = nome;
+    qs('ci-search').value = nome;
+    qs('ci-sugestoes').style.display='none';
+    qs('ci-aluno-sel').textContent = `✅ Selecionado: ${nome}`;
+  },
+
+  async lancarPresencaManual() {
+    if (!this._ciAlunoId) { toast('Selecione um aluno','error'); return; }
+    const turma = qs('ci-turma').value;
+    try {
+      await db.collection('checkins').add({
+        alunoId: this._ciAlunoId, nomeAluno: this._ciAlunoNome,
+        turma, data: Date.now(), tipo: 'manual', lancadoPor: 'recepcao'
+      });
+      toast('✅ Presença registrada!','success');
+      this._ciAlunoId = null; this._ciAlunoNome = null;
+      qs('ci-search').value = ''; qs('ci-aluno-sel').textContent = '';
+      this.carregarCheckin();
+    } catch(e) { toast('Erro: '+e.message,'error'); }
+  },
+};
+
+// Enter no login
+qs('login-pass').addEventListener('keydown', e => { if (e.key==='Enter') rec.login(); });
+qs('login-user').addEventListener('keydown', e => { if (e.key==='Enter') qs('login-pass').focus(); });
+
+// Fechar modal clicando fora
+document.querySelectorAll('.modal-backdrop').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
+});
+</script>
+</body>
+</html>

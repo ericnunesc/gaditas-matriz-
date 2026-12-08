@@ -575,13 +575,17 @@ const rec = {
 
       if (user === adminUser && pass === adminPass) {
         logado = true; nomeLogado = adminNome; cargoLogado = 'Admin';
-      } else {
-        // Busca em recepcao_usuarios
-        const snap = await db.collection('recepcao_usuarios').where('usuario','==',user).get();
-        if (!snap.empty) {
-          const u = snap.docs[0].data();
-          if (u.senha === pass && u.ativo !== false) {
-            logado = true; nomeLogado = u.nome || user; cargoLogado = u.cargo || 'Recepção';
+      }
+
+      // Busca administradores cadastrados em Gestão (role=financeiro na coleção professores)
+      if (!logado) {
+        const snapProfs = await db.collection('professores').where('role','==','financeiro').get();
+        for (const d of snapProfs.docs) {
+          const p = d.data();
+          const matchEmail = (p.email||'').toLowerCase().trim() === user.toLowerCase().trim();
+          const matchNome  = (p.nome||'').toLowerCase().trim()  === user.toLowerCase().trim();
+          if ((matchEmail || matchNome) && p.senha === pass) {
+            logado = true; nomeLogado = p.nome || user; cargoLogado = 'Administrador'; break;
           }
         }
       }

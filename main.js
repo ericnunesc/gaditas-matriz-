@@ -5659,7 +5659,7 @@ const academia = {
         // Botões exclusivos do admin
         const btnsAdmin = document.getElementById('btns-admin-prof');
         if (btnsAdmin) btnsAdmin.innerHTML = `
-            <button onclick="academia.criarUsuarioFinanceiro()" style="width:100%;padding:9px;background:#0f172a;border:1px solid #22c55e;color:#22c55e;border-radius:8px;font-size:0.65rem;font-weight:800;cursor:pointer;margin-bottom:8px;">💰 Criar Acesso Financeiro</button>
+            <button onclick="academia.criarUsuarioFinanceiro()" style="width:100%;padding:9px;background:#0f172a;border:1px solid #22c55e;color:#22c55e;border-radius:8px;font-size:0.65rem;font-weight:800;cursor:pointer;margin-bottom:8px;">🏫 Criar Administrador</button>
             <button onclick="comissaoProf.abrirRelatorio()" style="width:100%;padding:9px;background:#0f172a;border:1px solid #f59e0b;color:#f59e0b;border-radius:8px;font-size:0.65rem;font-weight:800;cursor:pointer;margin-bottom:8px;">💵 Relatório de Comissão</button>
             <button onclick="substituicaoProf.abrirGestao()" style="width:100%;padding:9px;background:#0f172a;border:1px solid #6366f1;color:#818cf8;border-radius:8px;font-size:0.65rem;font-weight:800;cursor:pointer;margin-bottom:8px;">🔄 Gestão de Substituições</button>`;
         let html = '';
@@ -5733,8 +5733,8 @@ const academia = {
             htmlFin += `<div class="item-card" style="padding:10px;border-left:4px solid #22c55e;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
                     <div>
-                        <span style="background:#22c55e;color:#000;font-size:0.48rem;padding:2px 7px;border-radius:4px;font-weight:800;">FINANCEIRO</span>
-                        <div style="color:#e2e8f0;font-size:0.82rem;font-weight:700;margin-top:3px;">💰 ${p.nome.toUpperCase()}</div>
+                        <span style="background:#22c55e;color:#000;font-size:0.48rem;padding:2px 7px;border-radius:4px;font-weight:800;">ADMINISTRADOR</span>
+                        <div style="color:#e2e8f0;font-size:0.82rem;font-weight:700;margin-top:3px;">🏫 ${p.nome.toUpperCase()}</div>
                         <div style="color:#94a3b8;font-size:0.65rem;">📧 ${p.email}</div>
                     </div>
                     <button onclick="academia.excluirUsuarioFinanceiro('${doc.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:0.8rem;"><i class="fas fa-trash"></i></button>
@@ -5742,7 +5742,7 @@ const academia = {
             </div>`;
         });
         if (htmlFin) {
-            l.innerHTML = (html || '') + `<div style="font-size:0.6rem;color:#22c55e;font-weight:800;margin:10px 0 4px;">💰 ACESSO FINANCEIRO</div>` + htmlFin;
+            l.innerHTML = (html || '') + `<div style="font-size:0.6rem;color:#22c55e;font-weight:800;margin:10px 0 4px;">🏫 ADMINISTRADORES</div>` + htmlFin;
         } else {
             l.innerHTML = html || '<p style="color:var(--text-muted); font-size:0.8rem; text-align:center; padding:10px;">Nenhum professor cadastrado.</p>';
         }

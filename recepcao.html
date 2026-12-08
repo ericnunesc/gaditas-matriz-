@@ -596,11 +596,8 @@ const rec = {
       }
 
       this.user = { nome: nomeLogado, cargo: cargoLogado };
-      qs('hdr-name').textContent = nomeLogado;
-      qs('hdr-avatar').textContent = inicial(nomeLogado);
-      qs('login-screen').style.display = 'none';
-      qs('app').style.display = 'block';
-      this.iniciar();
+      try { localStorage.setItem('rec_sessao', JSON.stringify(this.user)); } catch(_) {}
+      this._entrar();
 
     } catch(e) {
       err.textContent = 'Erro ao conectar: ' + e.message; err.style.display = 'block';
@@ -608,9 +605,18 @@ const rec = {
     }
   },
 
+  _entrar() {
+    qs('hdr-name').textContent = this.user.nome;
+    qs('hdr-avatar').textContent = inicial(this.user.nome);
+    qs('login-screen').style.display = 'none';
+    qs('app').style.display = 'block';
+    this.iniciar();
+  },
+
   logout() {
     if (this._unsubPainel) { this._unsubPainel(); this._unsubPainel = null; }
     this.user = null;
+    try { localStorage.removeItem('rec_sessao'); } catch(_) {}
     qs('app').style.display = 'none';
     qs('login-screen').style.display = 'flex';
     qs('login-pass').value = '';
@@ -1055,6 +1061,17 @@ const rec = {
     } catch(e) { toast('Erro: '+e.message,'error'); }
   },
 };
+
+// Restaurar sessão ao carregar
+(function() {
+  try {
+    const s = localStorage.getItem('rec_sessao');
+    if (s) {
+      const sessao = JSON.parse(s);
+      if (sessao?.nome) { rec.user = sessao; rec._entrar(); return; }
+    }
+  } catch(_) {}
+})();
 
 // Enter no login
 qs('login-pass').addEventListener('keydown', e => { if (e.key==='Enter') rec.login(); });

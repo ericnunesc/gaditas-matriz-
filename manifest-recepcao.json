@@ -1,0 +1,18 @@
+{
+  "name": "Gaditas Recepção",
+  "short_name": "Recepção",
+  "description": "Painel de recepção — Gaditas Academy",
+  "start_url": "/recepcao.html",
+  "display": "standalone",
+  "orientation": "landscape",
+  "background_color": "#ffffff",
+  "theme_color": "#1e3a5f",
+  "icons": [
+    {
+      "src": "/gaditasstore.png",
+      "sizes": "any",
+      "type": "image/png",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -4,6 +4,13 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Recepção — Gaditas Academy</title>
+<link rel="manifest" href="/manifest-recepcao.json">
+<meta name="theme-color" content="#1e3a5f">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Recepção">
+<link rel="apple-touch-icon" href="/gaditasstore.png">
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <style>
 /* ── RESET & BASE ─────────────────────────────── */
@@ -1081,6 +1088,11 @@ qs('login-user').addEventListener('keydown', e => { if (e.key==='Enter') qs('log
 document.querySelectorAll('.modal-backdrop').forEach(el => {
   el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
 });
+
+// Registrar Service Worker (PWA)
+if ('serviceWorker' in navigator) {
+  navigator.serviceWorker.register('/sw-recepcao.js').catch(() => {});
+}
 </script>
 </body>
 </html>

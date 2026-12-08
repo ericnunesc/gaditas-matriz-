@@ -721,12 +721,25 @@ const rec = {
     const snap = await db.collection('alunos').get();
     this._allAlunos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
-    // stats inadimplentes (placeholder — real via Asaas seria lento)
-    const inativos = this._allAlunos.filter(a => a.status === 'trancado').length;
-    qs('stat-inad').textContent = inativos;
-    qs('stat-hoje').textContent = '—';
-    const badge = qs('badge-inadimplentes');
-    if (inativos > 0) { badge.textContent = inativos; badge.classList.remove('hidden'); }
+    // Ativos = quem não está trancado/inativo
+    qs('stat-ativos').textContent = this._allAlunos.filter(a => a.status !== 'trancado' && a.status !== 'inativo').length;
+
+    // Inadimplentes via Asaas (alunos ativos com OVERDUE)
+    this._carregarStatInad();
+  },
+
+  async _carregarStatInad() {
+    try {
+      const r = await fetch('/api/asaas?endpoint=payments%3FstatusFilter%3DOVERDUE%26limit%3D1');
+      const d = await r.json();
+      const total = d.totalCount || 0;
+      qs('stat-inad').textContent = total;
+      qs('stat-hoje').textContent = '—';
+      const badge = qs('badge-inadimplentes');
+      if (total > 0) { badge.textContent = total; badge.classList.remove('hidden'); }
+    } catch(_) {
+      qs('stat-inad').textContent = '—';
+    }
   },
 
   buscarAlunos() {
@@ -921,25 +934,58 @@ const rec = {
   // ── INADIMPLENTES ──────────────────────────────────────────────
   async verInadimplentes() {
     qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos Inadimplentes</div><div id="inad-lista"><div class="empty"><div class="spin">⏳</div><div class="empty-text" style="margin-top:8px">Buscando...</div></div></div></div>`;
-    const trancados = this._allAlunos.filter(a => a.status === 'trancado');
-    if (!trancados.length) {
-      qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos Inadimplentes</div><div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Nenhum aluno trancado</div></div></div>`;
-      return;
+    try {
+      // Busca todos os pagamentos OVERDUE no Asaas (paginado, até 500)
+      let payments = [], offset = 0;
+      while (true) {
+        const r = await fetch(`/api/asaas?endpoint=payments%3FstatusFilter%3DOVERDUE%26limit%3D100%26offset%3D${offset}`);
+        const d = await r.json();
+        const items = d.data || [];
+        payments = payments.concat(items);
+        if (payments.length >= (d.totalCount || 0) || items.length < 100) break;
+        offset += 100;
+      }
+      if (!payments.length) {
+        qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos Inadimplentes</div><div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Nenhum inadimplente!</div></div></div>`;
+        return;
+      }
+      // Agrupa por customer (asaasId) e pega o maior atraso
+      const porCliente = {};
+      payments.forEach(p => {
+        if (!porCliente[p.customer]) porCliente[p.customer] = { faturas: 0, valor: 0 };
+        porCliente[p.customer].faturas++;
+        porCliente[p.customer].valor += p.value || 0;
+        porCliente[p.customer].faturaId = p.id;
+      });
+      // Cruza com Firestore — exclui trancados
+      const ativos = this._allAlunos.filter(a => a.status !== 'trancado' && a.status !== 'inativo' && a.asaasId && porCliente[a.asaasId]);
+      if (!ativos.length) {
+        qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos Inadimplentes</div><div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Nenhum aluno ativo inadimplente.</div></div></div>`;
+        return;
+      }
+      let html = `<table class="tbl"><thead><tr><th>Aluno</th><th>Faixa</th><th>Faturas</th><th>Valor devido</th><th>Ações</th></tr></thead><tbody>`;
+      ativos.forEach(a => {
+        const cl = porCliente[a.asaasId];
+        html += `<tr>
+          <td><div style="font-weight:700">${a.nome||'—'}</div><div style="font-size:0.68rem;color:var(--sub)">${a.telefone||a.email||''}</div></td>
+          <td><span class="tag-faixa">${a.faixa||'—'}</span></td>
+          <td style="text-align:center;font-weight:700;color:#ef4444">${cl.faturas}</td>
+          <td style="font-weight:700;color:#ef4444">R$ ${cl.valor.toFixed(2).replace('.',',')}</td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${a.id}','${(a.nome||'').replace(/'/g,"\\'")}')">💰 Ver</button>
+            ${a.telefone?`<button class="btn btn-green btn-sm" style="margin-left:4px" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 Cobrar</button>`:''}
+          </td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Inadimplentes — alunos ativos com pagamento vencido (${ativos.length})</div>${html}</div>`;
+      // Atualiza badge com número correto
+      qs('stat-inad').textContent = ativos.length;
+      const badge = qs('badge-inadimplentes');
+      if (ativos.length > 0) { badge.textContent = ativos.length; badge.classList.remove('hidden'); }
+    } catch(e) {
+      qs('fin-resultado').innerHTML = `<div class="card"><div class="empty"><div class="empty-icon">❌</div><div class="empty-text">Erro ao buscar: ${e.message}</div></div></div>`;
     }
-    let html = `<table class="tbl"><thead><tr><th>Aluno</th><th>E-mail</th><th>Faixa</th><th>Ações</th></tr></thead><tbody>`;
-    trancados.forEach(a => {
-      html += `<tr>
-        <td><div style="font-weight:700">${a.nome||'—'}</div><div style="font-size:0.68rem;color:var(--sub)">${a.telefone||''}</div></td>
-        <td style="font-size:0.78rem;color:var(--sub)">${a.email||'—'}</td>
-        <td><span class="tag-faixa">${a.faixa||'—'}</span></td>
-        <td style="white-space:nowrap">
-          <button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${a.id}','${(a.nome||'').replace(/'/g,"\\'")}')">💰 Financeiro</button>
-          ${a.telefone?`<button class="btn btn-green btn-sm" style="margin-left:4px" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 Cobrar</button>`:''}
-        </td>
-      </tr>`;
-    });
-    html += '</tbody></table>';
-    qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Alunos com Acesso Trancado (${trancados.length})</div>${html}</div>`;
   },
 
   buscarAlunosFin() {

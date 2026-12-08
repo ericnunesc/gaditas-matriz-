@@ -1,8 +1,10 @@
 {
+  "id": "/recepcao",
   "name": "Gaditas Recepção",
   "short_name": "Recepção",
   "description": "Painel de recepção — Gaditas Academy",
   "start_url": "/recepcao.html",
+  "scope": "/recepcao.html",
   "display": "standalone",
   "orientation": "landscape",
   "background_color": "#ffffff",

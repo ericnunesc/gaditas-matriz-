@@ -644,6 +644,7 @@ const rec = {
 
       if (user === adminUser && pass === adminPass) {
         logado = true; nomeLogado = adminNome; cargoLogado = 'Admin';
+        this._acessoFin = true;
       }
 
       // Busca administradores cadastrados em Gestão (role=financeiro na coleção professores)
@@ -654,7 +655,9 @@ const rec = {
           const matchEmail = (p.email||'').toLowerCase().trim() === user.toLowerCase().trim();
           const matchNome  = (p.nome||'').toLowerCase().trim()  === user.toLowerCase().trim();
           if ((matchEmail || matchNome) && p.senha === pass) {
-            logado = true; nomeLogado = p.nome || user; cargoLogado = 'Administrador'; break;
+            logado = true; nomeLogado = p.nome || user; cargoLogado = 'Administrador';
+            this._acessoFin = p.acessoFinanceiro !== false;
+            break;
           }
         }
       }
@@ -664,7 +667,7 @@ const rec = {
         btn.textContent = 'Entrar'; btn.disabled = false; return;
       }
 
-      this.user = { nome: nomeLogado, cargo: cargoLogado };
+      this.user = { nome: nomeLogado, cargo: cargoLogado, acessoFin: this._acessoFin !== false };
       try { localStorage.setItem('rec_sessao', JSON.stringify(this.user)); } catch(_) {}
       this._entrar();
 
@@ -679,8 +682,14 @@ const rec = {
     qs('hdr-avatar').textContent = inicial(this.user.nome);
     qs('login-screen').style.display = 'none';
     qs('app').style.display = 'block';
+    // Aplica acesso financeiro
+    const temFin = this.user.acessoFin !== false;
+    const navFin = document.getElementById('nav-financeiro');
+    if (navFin) navFin.style.display = temFin ? '' : 'none';
     this.iniciar();
   },
+
+  podeFin() { return this.user?.acessoFin !== false; },
 
   logout() {
     if (this._unsubPainel) { this._unsubPainel(); this._unsubPainel = null; }
@@ -985,7 +994,7 @@ const rec = {
       </div>
       <hr class="divider">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        ${!titularNome ? `<button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${id}','${(a.nome||'').replace(/'/g,'\\\'')}')" >💰 Ver Financeiro</button>` : ''}
+        ${(!titularNome && rec.podeFin()) ? `<button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${id}','${(a.nome||'').replace(/'/g,'\\\'')}')" >💰 Ver Financeiro</button>` : ''}
         ${a.telefone ? `<button class="btn btn-green btn-sm" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 WhatsApp</button>` : ''}
         <button class="btn btn-ghost btn-sm" onclick="rec.editarAluno('${id}')">✏️ Editar</button>
       </div>`;
@@ -1431,7 +1440,28 @@ const rec = {
     const s = localStorage.getItem('rec_sessao');
     if (s) {
       const sessao = JSON.parse(s);
-      if (sessao?.nome) { rec.user = sessao; rec._entrar(); return; }
+      if (sessao?.nome) {
+        rec.user = sessao;
+        // Se sessão antiga não tem acessoFin, busca do Firestore antes de entrar
+        if (sessao.acessoFin === undefined && sessao.cargo !== 'Admin') {
+          db.collection('professores').where('role','==','financeiro').get().then(snap => {
+            for (const d of snap.docs) {
+              const p = d.data();
+              if ((p.email||'').toLowerCase() === (sessao.nome||'').toLowerCase() ||
+                  (p.nome||'').toLowerCase() === (sessao.nome||'').toLowerCase()) {
+                rec.user.acessoFin = p.acessoFinanceiro !== false;
+                break;
+              }
+            }
+            if (rec.user.acessoFin === undefined) rec.user.acessoFin = true;
+            try { localStorage.setItem('rec_sessao', JSON.stringify(rec.user)); } catch(_) {}
+            rec._entrar();
+          }).catch(() => { rec._entrar(); });
+        } else {
+          rec._entrar();
+        }
+        return;
+      }
     }
   } catch(_) {}
 })();

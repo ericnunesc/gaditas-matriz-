@@ -3302,8 +3302,11 @@ const academia = {
 
         let html = `
             <!-- Botão mensagem em grupo -->
-            <div style="margin-bottom:12px;">
+            <div style="margin-bottom:8px;">
                 <button onclick="academia.abrirMensagemIndicados()" style="width:100%;padding:11px;background:linear-gradient(135deg,#f59e0b,#d97706);border:none;color:#000;border-radius:10px;font-size:0.8rem;font-weight:800;cursor:pointer;">📢 Enviar Mensagem para Indicados</button>
+            </div>
+            <div style="margin-bottom:12px;">
+                <button onclick="academia.limparIndicadosJaGraduados()" style="width:100%;padding:9px;background:#0f172a;border:1px solid #334155;color:#94a3b8;border-radius:10px;font-size:0.75rem;font-weight:700;cursor:pointer;">🧹 Limpar indicações de quem já graduou</button>
             </div>
             <!-- Filtros -->
             <div style="margin-bottom:14px;">
@@ -3476,6 +3479,27 @@ const academia = {
             indicadoFaixaData: null,
             indicadoFaixaAtual: ''
         });
+        this.renderAlunos();
+    },
+
+    async limparIndicadosJaGraduados() {
+        const snap = await db.collection('alunos').where('indicadoFaixa','==',true).get();
+        const paraLimpar = snap.docs.filter(d => {
+            const a = d.data();
+            // JJ: faixa atual mudou em relação à faixa quando foi indicado
+            const jjGraduou = a.indicadoFaixaAtual && a.faixa && a.faixa !== a.indicadoFaixaAtual;
+            // MT: faixaMT atual mudou
+            const mtGraduou = a.indicadoFaixaAtualMT && a.faixaMT && a.faixaMT !== a.indicadoFaixaAtualMT;
+            // Também limpa se modalidadesConvocado está tudo false (já foi graduado pelo exame)
+            const exameFeito = a.aspiranteGraduacao === false && !a.modalidadesConvocado?.jiujitsu && !a.modalidadesConvocado?.muaythai;
+            return jjGraduou || mtGraduou || exameFeito;
+        });
+        if (!paraLimpar.length) { alert('Nenhum aluno com indicação desatualizada encontrado.'); return; }
+        if (!confirm(`Remover indicação de ${paraLimpar.length} aluno(s) que já foram graduados?`)) return;
+        const batch = db.batch();
+        paraLimpar.forEach(d => batch.update(d.ref, { indicadoFaixa: false, indicadoFaixaData: null, indicadoFaixaAtual: '' }));
+        await batch.commit();
+        alert(`✅ ${paraLimpar.length} indicação(ões) removida(s)!`);
         this.renderAlunos();
     },
 

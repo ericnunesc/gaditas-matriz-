@@ -17396,6 +17396,9 @@ const exame = {
                     aspiranteGraduacao: outrasAtivas.length > 0,
                     graduacaoPendente: { faixaMT: faixaDestino, faixa: dados.faixa || '', grau: dados.grau || 0, modalidadeAlterada: 'muaythai' },
                     historicoGraduacao: historicoGrad,
+                    indicadoFaixa: false,
+                    indicadoFaixaData: null,
+                    indicadoFaixaAtual: '',
                     ...resetExame,
                 };
             } else {
@@ -17409,6 +17412,9 @@ const exame = {
                     proxFaixaCustom: firebase.firestore.FieldValue.delete(),
                     graduacaoPendente: { faixa: faixaDestino, grau: 0, faixaMT: dados.faixaMT || null, modalidadeAlterada: 'jiujitsu' },
                     historicoGraduacao: historicoGrad,
+                    indicadoFaixa: false,
+                    indicadoFaixaData: null,
+                    indicadoFaixaAtual: '',
                     ...resetExame,
                 };
             }

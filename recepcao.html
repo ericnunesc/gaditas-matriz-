@@ -1001,6 +1001,7 @@ const rec = {
   // ── FINANCEIRO DO ALUNO ────────────────────────────────────────
   async abrirFinAluno(alunoId, nome) {
     this._finAlunoId = alunoId;
+    this._finAlunoTel = null; // reset
     qs('fin-aluno-nome').textContent = '💰 ' + nome;
     qs('fin-aluno-body').innerHTML = '<div class="empty"><div class="spin">⏳</div><div class="empty-text" style="margin-top:8px">Buscando faturas...</div></div>';
     this.abrirModal('modal-fin-aluno');
@@ -1008,6 +1009,8 @@ const rec = {
     // Busca customerId no Firestore
     const doc = await db.collection('alunos').doc(alunoId).get();
     const a = doc.data();
+    const tel = (a.telefone || a.whatsapp || a.celular || '').replace(/\D/g,'');
+    this._finAlunoTel = tel ? (tel.startsWith('55') ? tel : `55${tel}`) : null;
     const cid = a.asaasId || a.asaasCustomerId || a.customerId;
     if (!cid) {
       qs('fin-aluno-body').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Este aluno não tem cadastro no Asaas</div></div>';
@@ -1065,6 +1068,7 @@ const rec = {
             <div class="fatura-actions">
               <button class="btn btn-secondary btn-sm" onclick="rec.copiarPix('${f.id}',this)">📋 Copiar PIX</button>
               <button class="btn btn-green btn-sm" onclick="rec.receberEspecie('${f.id}',${f.value})">💵 Espécie</button>
+              <button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:1px solid #86efac" onclick="rec.enviarFaturaWa('${f.id}',${f.value},'${f.dueDate}',${JSON.stringify(f.invoiceUrl||f.bankSlipUrl||'')})">💬 Enviar</button>
               <button class="btn btn-sm" style="background:#fee2e2;color:#ef4444;border:1px solid #fca5a5" onclick="rec.excluirFatura('${f.id}',this)">🗑️ Excluir</button>
             </div>
           </div>`;
@@ -1089,6 +1093,27 @@ const rec = {
     } catch(e) {
       qs('fin-aluno-body').innerHTML = `<div class="empty"><div class="empty-icon">❌</div><div class="empty-text">Erro: ${e.message}</div></div>`;
     }
+  },
+
+  async enviarFaturaWa(faturaId, valor, venc, linkDireto) {
+    const tel = this._finAlunoTel;
+    if (!tel) { toast('Aluno sem telefone cadastrado','error'); return; }
+    // Se não tiver link direto, busca o invoiceUrl no Asaas
+    let link = linkDireto;
+    if (!link) {
+      try {
+        const r = await fetch(`/api/asaas?endpoint=payments/${encodeURIComponent(faturaId)}`);
+        const d = await r.json();
+        link = d.invoiceUrl || d.bankSlipUrl || '';
+      } catch(_) {}
+    }
+    const nomeAluno = qs('fin-aluno-nome').textContent.replace('💰 ','').trim();
+    const valorFmt = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(valor);
+    const dataFmt = venc ? venc.split('-').reverse().join('/') : '';
+    let msg = `Olá ${nomeAluno.split(' ')[0]}! 👋\n\nSegue sua fatura Gaditas Academy:\n💰 Valor: *${valorFmt}*\n📅 Vencimento: *${dataFmt}*`;
+    if (link) msg += `\n\n🔗 Link para pagamento:\n${link}`;
+    msg += '\n\nQualquer dúvida, estamos à disposição! 🥋';
+    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
   },
 
   async copiarPix(faturaId, btn) {

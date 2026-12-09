@@ -1649,12 +1649,9 @@ const auth = {
             if (auth.podeFin()) {
                 ui.showTab('tab-financeiro');
                 setTimeout(() => { if (typeof financeiro !== 'undefined') financeiro.init(); }, 500);
-            } else {
-                // Sem financeiro: vai para alunos como admin
-                ui.showTab('tab-alunos');
-                academia.carregarGradeFirebase();
+                return;
             }
-            return;
+            // Sem financeiro: cai no flow normal abaixo (não retorna)
         }
         ui.showTab('tab-checkin');
         ui.renderCardContrato();

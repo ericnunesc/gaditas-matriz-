@@ -972,7 +972,7 @@ const rec = {
             <div style="font-size:0.7rem;font-weight:800;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.5px">Aluno Dependente</div>
             <div style="font-size:0.82rem;color:#1e40af;margin-top:1px">Financeiro vinculado ao titular: <strong>${titularNome}</strong></div>
           </div>
-          <button class="btn btn-sm" style="margin-left:auto;background:#2563eb;color:#fff;border:none;white-space:nowrap" onclick="rec.abrirFinAluno('${a.responsavelId}','${titularNome.replace(/'/g,"\\'")}')">💰 Ver titular</button>
+          ${rec.podeFin() ? `<button class="btn btn-sm" style="margin-left:auto;background:#2563eb;color:#fff;border:none;white-space:nowrap" onclick="rec.abrirFinAluno('${a.responsavelId}','${titularNome.replace(/'/g,"\\'")}')">💰 Ver titular</button>` : ''}
         </div>`
       : '';
 

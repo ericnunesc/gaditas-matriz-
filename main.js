@@ -3483,17 +3483,20 @@ const academia = {
     },
 
     async limparIndicadosJaGraduados() {
-        // O badge "Indicado JJ" vem de aspiranteGraduacao=true ou modalidadesConvocado.jiujitsu=true
-        const snap = await db.collection('alunos').where('aspiranteGraduacao','==',true).get();
-        if (snap.empty) { alert('Nenhum aluno indicado encontrado.'); return; }
-
-        // Filtra quem já foi graduado: tem histórico de graduação com data mais recente que a indicação
-        // ou simplesmente todos que estão indicados mas o exame ainda não aconteceu — deixa o admin decidir
-        const nomes = snap.docs.map(d => d.data().nome).join('\n');
-        if (!confirm(`Remover indicação de ${snap.docs.length} aluno(s)?\n\n${nomes}`)) return;
-
+        // Busca pelos dois sistemas de indicação existentes
+        const [snap1, snap2] = await Promise.all([
+            db.collection('alunos').where('aspiranteGraduacao','==',true).get(),
+            db.collection('alunos').where('indicadoFaixa','==',true).get(),
+        ]);
+        // Junta sem duplicar
+        const mapaIds = new Map();
+        [...snap1.docs, ...snap2.docs].forEach(d => mapaIds.set(d.id, d));
+        const todos = [...mapaIds.values()];
+        if (!todos.length) { alert('Nenhum aluno indicado encontrado.'); return; }
+        const nomes = todos.map(d => d.data().nome).join('\n');
+        if (!confirm(`Remover indicação de ${todos.length} aluno(s)?\n\n${nomes}`)) return;
         const batch = db.batch();
-        snap.docs.forEach(d => batch.update(d.ref, {
+        todos.forEach(d => batch.update(d.ref, {
             aspiranteGraduacao: false,
             'modalidadesConvocado.jiujitsu': false,
             'modalidadesConvocado.muaythai': false,
@@ -3502,7 +3505,7 @@ const academia = {
             indicadoFaixaAtual: '',
         }));
         await batch.commit();
-        alert(`✅ ${snap.docs.length} indicação(ões) removida(s)!`);
+        alert(`✅ ${todos.length} indicação(ões) removida(s)!`);
         this.renderAlunos();
     },
 

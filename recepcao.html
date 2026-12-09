@@ -543,9 +543,17 @@ input,select{font-family:inherit}
           </select>
         </div>
       </div>
-      <div class="form-group">
-        <label class="form-label">CPF</label>
-        <input class="form-input" id="cad-cpf" type="text" placeholder="000.000.000-00">
+      <div class="form-row">
+        <div class="form-group">
+          <label class="form-label">Plano</label>
+          <select class="form-select" id="cad-plano">
+            <option value="">Carregando...</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label class="form-label">CPF</label>
+          <input class="form-input" id="cad-cpf" type="text" placeholder="000.000.000-00">
+        </div>
       </div>
     </div>
     <div class="modal-footer">
@@ -1270,7 +1278,23 @@ const rec = {
     ['cad-nome','cad-email','cad-tel','cad-cpf'].forEach(id => { const el=qs(id); if(el) el.value=''; });
     const nascEl = qs('cad-nasc'); if (nascEl) nascEl.value = '';
     this._carregarModalidades();
+    this._carregarPlanos();
     this.abrirModal('modal-cadastro');
+  },
+
+  async _carregarPlanos() {
+    const sel = qs('cad-plano');
+    try {
+      const doc = await db.collection('configuracoes').doc('planos').get();
+      const planos = doc.exists ? doc.data() : {};
+      const ordem = ['mensal','trimestral','semestral','anual'];
+      const opts = ordem
+        .filter(k => planos[k])
+        .map(k => `<option value="${k}" data-valor="${planos[k].valor||0}">${planos[k].label||k} — R$ ${(planos[k].valor||0).toFixed(2)}/mês</option>`);
+      sel.innerHTML = opts.length ? opts.join('') : '<option value="">Sem planos cadastrados</option>';
+    } catch(_) {
+      sel.innerHTML = '<option value="mensal">Mensal</option>';
+    }
   },
 
   async _carregarModalidades() {
@@ -1329,6 +1353,9 @@ const rec = {
     const mod   = qs('cad-mod').value;
     const faixa = qs('cad-faixa').value;
     const cpf   = qs('cad-cpf').value.trim();
+    const planoSel = qs('cad-plano');
+    const plano = planoSel?.value || '';
+    const planoValor = parseFloat(planoSel?.selectedOptions[0]?.dataset?.valor) || 0;
     if (!nome || !email) { toast('Nome e e-mail são obrigatórios','error'); return; }
 
     const btn = qs('btn-salvar-aluno');
@@ -1336,7 +1363,7 @@ const rec = {
     try {
       await db.collection('alunos').add({
         nome, email, telefone: tel, nascimento: nasc, modalidade: mod,
-        faixa, grau: 0, cpf, status: 'ativo',
+        faixa, grau: 0, cpf, status: 'ativo', plano, planoValor,
         criadoEm: new Date().toISOString(), criadoPor: 'recepcao'
       });
       toast('✅ Aluno cadastrado!','success');

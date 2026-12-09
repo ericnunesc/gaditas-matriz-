@@ -1651,7 +1651,9 @@ const auth = {
                 setTimeout(() => { if (typeof financeiro !== 'undefined') financeiro.init(); }, 500);
                 return;
             }
-            // Sem financeiro: cai no flow normal abaixo (não retorna)
+            // Sem acesso financeiro: promove para 'admin' para que todo o app carregue normalmente
+            auth.role = 'admin';
+            ui.configurarVisao(); // re-executa agora como admin
         }
         ui.showTab('tab-checkin');
         ui.renderCardContrato();
@@ -12456,24 +12458,9 @@ const ui = {
         const isAdmin = auth.role === 'admin'; const isProf = auth.role === 'professor';
         const isFinanceiro = auth.role === 'financeiro';
         if (isFinanceiro) {
+            // Financeiro com acesso completo: oculta tudo e mostra só o módulo financeiro
+            document.querySelectorAll('.bottom-nav .nav-item').forEach(b => b.style.display = 'none');
             document.getElementById('btn-config-admin')?.style.setProperty('display','none');
-            if (auth.podeFin()) {
-                // Admin financeiro completo: só mostra o menu financeiro
-                document.querySelectorAll('.bottom-nav .nav-item').forEach(b => b.style.display = 'none');
-                document.getElementById('menu-financeiro')?.style.setProperty('display','flex');
-                return;
-            }
-            // Sem acesso financeiro: age como admin (mostra GESTÃO, oculta Relatórios/Staff etc.)
-            document.body.classList.add('role-admin');
-            document.getElementById('menu-alunos')?.style.setProperty('display','flex');
-            document.getElementById('menu-relatorios')?.style.setProperty('display','none');
-            document.getElementById('menu-staff')?.style.setProperty('display','none');
-            document.getElementById('area-professor-checkin')?.classList.remove('hidden');
-            document.getElementById('admin-mural-editor')?.classList.add('hidden');
-            document.getElementById('admin-prof-section')?.classList.add('hidden');
-            document.getElementById('list-professores')?.classList.add('hidden');
-            document.getElementById('title-professores')?.classList.add('hidden');
-            document.getElementById('admin-tecnica-editor')?.classList.add('hidden');
             return;
         }
         document.body.classList.toggle('role-admin', isAdmin);

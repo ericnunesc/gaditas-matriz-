@@ -1459,6 +1459,13 @@ const auth = {
     adminCreds: { user: "admin", pass: "admin", nome: "Eric (Adm)", faixa: "Preta", grau: 3, modalidade: "jiujitsu" },
     role: null, currentUser: null,
 
+    // Retorna true se o usuário atual tem acesso ao módulo financeiro
+    podeFin() {
+        if (this.role === 'admin') return true;
+        if (this.role === 'financeiro') return this.currentUser?.acessoFinanceiro !== false;
+        return false;
+    },
+
     // Carrega metas de aulas por faixa/grau salvas no Firestore
     async carregarMetasAulas() {
         try {
@@ -1639,11 +1646,10 @@ const auth = {
         setTimeout(() => academia._renderBannerLuto(), 200);
         ui.configurarVisao();
         if (auth.role === 'financeiro') {
-            if (auth.currentUser?.acessoFinanceiro !== false) {
+            if (auth.podeFin()) {
                 ui.showTab('tab-financeiro');
                 setTimeout(() => { if (typeof financeiro !== 'undefined') financeiro.init(); }, 500);
             } else {
-                // Admin sem acesso financeiro: vai para a tela de alunos
                 ui.showTab('tab-alunos');
             }
             return;
@@ -4351,7 +4357,7 @@ const academia = {
                     <button onclick="academia.verFichaSaudeAluno('${doc.id}', '${a.nome.replace(/'/g, "\\'")}')" title="Ficha de Saúde" style="background:#0c2344;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-notes-medical"></i></button>
                     <button onclick="graduacaoHistorico.abrirModal('${doc.id}')" title="Graduações" style="background:#1e1040;border:none;color:#a78bfa;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-medal"></i></button>
                     <button onclick="avaliacaoFisica.abrirMenu('${doc.id}')" title="Avaliação Física" style="background:#0c2a1a;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-chart-line"></i></button>
-                    ${isAdmin ? `<button onclick="academia.verFinanceiroAluno('${doc.id}', '${a.nome.replace(/'/g, "\\'")}')" title="Financeiro" style="background:#064e3b;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-dollar-sign"></i></button>` : ''}
+                    ${auth.podeFin() ? `<button onclick="academia.verFinanceiroAluno('${doc.id}', '${a.nome.replace(/'/g, "\\'")}')" title="Financeiro" style="background:#064e3b;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-dollar-sign"></i></button>` : ''}
                     ${isAdmin ? (() => {
                         const pm = a.professoresMod || {};
                         const nomes = Object.values(pm).filter(Boolean).map(p => p.nome.split(' ')[0]);
@@ -7867,7 +7873,7 @@ Ele voltará a ser aluno normal.`)) return;
             { icon:'fa-qrcode',        label:i18n.t('adm_checkin'),   cor:'#10b981', fn:`academia._irParaCheckin()` },
             { icon:'fa-users',         label:i18n.t('adm_students'),  cor:'#3b82f6', fn:`ui.showTab('tab-alunos')` },
             { icon:'fa-clock',         label:i18n.t('adm_schedule'),  cor:'#8b5cf6', fn:`ui.showTab('tab-horarios')` },
-            { icon:'fa-dollar-sign',   label:i18n.t('adm_financial'), cor:'#22c55e', fn:`ui.showTab('tab-financeiro')` },
+            ...(auth.podeFin() ? [{ icon:'fa-dollar-sign', label:i18n.t('adm_financial'), cor:'#22c55e', fn:`ui.showTab('tab-financeiro')` }] : []),
             { icon:'fa-medal',         label:i18n.t('adm_exam'),      cor:'#f59e0b', fn:`ui.showTab('tab-exame'); exame.carregarExameAluno()` },
             { icon:'fa-chart-bar',     label:i18n.t('adm_reports'),   cor:'#06b6d4', fn:`ui.showTab('tab-relatorios')` },
             { icon:'fa-shopping-bag',  label:i18n.t('adm_store'),     cor:'#ec4899', fn:`ui.showTab('tab-loja')` },
@@ -12450,28 +12456,30 @@ const ui = {
     configurarVisao() {
         const isAdmin = auth.role === 'admin'; const isProf = auth.role === 'professor';
         const isFinanceiro = auth.role === 'financeiro';
-        const temAcessoFin = auth.currentUser?.acessoFinanceiro !== false;
         if (isFinanceiro) {
             const btnCfg = document.getElementById('btn-config-admin');
             if (btnCfg) btnCfg.style.display = 'none';
-            if (temAcessoFin) {
+            if (auth.podeFin()) {
                 // Admin financeiro completo: só mostra menu financeiro
                 document.querySelectorAll('.bottom-nav .nav-item').forEach(b => b.style.display = 'none');
                 const menuFin = document.getElementById('menu-financeiro');
                 if (menuFin) menuFin.style.display = 'flex';
             } else {
-                // Admin sem acesso financeiro: menu normal de admin, sem botão financeiro
-                document.body.classList.add('role-admin');
-                document.getElementById('menu-alunos').style.display = 'flex';
-                document.getElementById('menu-relatorios').style.display = 'none';
+                // Admin sem acesso financeiro: menu de alunos, sem nada financeiro
+                document.querySelectorAll('.bottom-nav .nav-item').forEach(b => b.style.display = 'none');
+                const menuAlunos = document.getElementById('menu-alunos');
+                if (menuAlunos) menuAlunos.style.display = 'flex';
+                const menuCheckin = document.getElementById('menu-checkin');
+                if (menuCheckin) menuCheckin.style.display = 'flex';
+                // Garante que financeiro fique invisível
                 const menuFin = document.getElementById('menu-financeiro');
                 if (menuFin) menuFin.style.display = 'none';
-                document.getElementById('area-professor-checkin').classList.remove('hidden');
-                document.getElementById('admin-mural-editor').classList.add('hidden');
-                document.getElementById('admin-prof-section').classList.add('hidden');
-                document.getElementById('list-professores').classList.add('hidden');
-                document.getElementById('title-professores').classList.add('hidden');
-                document.getElementById('admin-tecnica-editor').classList.add('hidden');
+                document.getElementById('area-professor-checkin')?.classList.remove('hidden');
+                document.getElementById('admin-mural-editor')?.classList.add('hidden');
+                document.getElementById('admin-prof-section')?.classList.add('hidden');
+                document.getElementById('list-professores')?.classList.add('hidden');
+                document.getElementById('title-professores')?.classList.add('hidden');
+                document.getElementById('admin-tecnica-editor')?.classList.add('hidden');
             }
             return;
         }

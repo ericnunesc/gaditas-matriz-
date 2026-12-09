@@ -578,6 +578,14 @@ function qs(id) { return document.getElementById(id); }
 function fmt(v) { return (v||0).toLocaleString('pt-BR',{style:'currency',currency:'BRL'}); }
 function fmtDate(d) { return d ? d.split('-').reverse().join('/') : '—'; }
 function inicial(nome) { return (nome||'?').charAt(0).toUpperCase(); }
+function fotoAvatar(id, nome, size=42) {
+  const url = `https://firebasestorage.googleapis.com/v0/b/gaditasmatriz.firebasestorage.app/o/fotos_perfil%2F${id}.jpg?alt=media`;
+  return `<div class="aluno-avatar" style="width:${size}px;height:${size}px;position:relative;overflow:hidden;padding:0">
+    <img src="${url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%;position:absolute;inset:0"
+      onerror="this.style.display='none';this.nextElementSibling.style.display='flex'">
+    <span style="display:none;width:100%;height:100%;align-items:center;justify-content:center;font-size:${Math.round(size*0.42)}px;font-weight:800">${inicial(nome)}</span>
+  </div>`;
+}
 function diasAtraso(dueDate) {
   const v = new Date(dueDate+'T00:00:00'); v.setHours(0,0,0,0);
   const h = new Date(); h.setHours(0,0,0,0);
@@ -799,7 +807,7 @@ const rec = {
         ? `<span style="font-size:0.62rem;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;border-radius:4px;padding:1px 7px;font-weight:700">👨‍👧 Dep. de ${titularNome}</span>`
         : '';
       return `<div class="aluno-row" onclick="rec.abrirFicha('${a.id}')">
-        <div class="aluno-avatar">${inicial(a.nome)}</div>
+        ${fotoAvatar(a.id, a.nome)}
         <div style="flex:1;min-width:0;overflow:hidden">
           <div class="aluno-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.nome||'—'}</div>
           <div class="aluno-info" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${contato}</div>
@@ -868,7 +876,7 @@ const rec = {
     qs('ficha-body').innerHTML = `
       ${depBanner}
       <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)">
-        <div style="width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;font-size:1.4rem;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0">${inicial(a.nome)}</div>
+        ${fotoAvatar(id, a.nome, 56)}
         <div>
           <div style="font-size:1.1rem;font-weight:800">${a.nome||'—'}</div>
           <div style="font-size:0.75rem;color:var(--sub);margin-top:2px">${a.email||'—'}</div>
@@ -1115,7 +1123,7 @@ const rec = {
     qs('fin-resultado').innerHTML = res.map(a => {
       const status = a.status==='trancado'?'<span class="badge badge-red">Trancado</span>':'<span class="badge badge-green">Ativo</span>';
       return `<div class="aluno-row" onclick="rec.abrirFinAluno('${a.id}','${(a.nome||'').replace(/'/g,"\\'")}')">
-        <div class="aluno-avatar">${inicial(a.nome)}</div>
+        ${fotoAvatar(a.id, a.nome)}
         <div style="flex:1"><div class="aluno-name">${a.nome}</div><div class="aluno-info">${a.email||'—'}</div></div>
         <div style="display:flex;gap:8px;align-items:center">${status}<button class="btn btn-secondary btn-sm">💰 Ver</button></div>
       </div>`;

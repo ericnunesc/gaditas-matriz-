@@ -454,7 +454,11 @@ input,select{font-family:inherit}
             <input class="form-input" id="ci-search" type="text" placeholder="Nome do aluno..." oninput="rec.buscarAlunoCI()">
             <div id="ci-sugestoes" style="border:1px solid var(--border);border-top:none;border-radius:0 0 8px 8px;background:#fff;display:none;max-height:160px;overflow-y:auto"></div>
           </div>
-          <div class="form-group" style="margin-bottom:0;width:140px">
+          <div class="form-group" style="margin-bottom:0;width:130px">
+            <label class="form-label">Data</label>
+            <input class="form-input" id="ci-data" type="date">
+          </div>
+          <div class="form-group" style="margin-bottom:0;flex:1">
             <label class="form-label">Turma</label>
             <select class="form-select" id="ci-turma"></select>
           </div>
@@ -1229,21 +1233,22 @@ const rec = {
         qs('checkin-presencas').innerHTML = `<div style="font-size:0.72rem;color:var(--sub);margin-bottom:8px">${snap.size} presenças hoje</div>${rows}`;
       });
 
-    // Preenche select de turma
-    const cfg = await db.collection('configuracoes').doc('admin_config').get();
-    const grade = cfg.data()?.gradeHorarios || {};
-    const sel = qs('ci-turma');
-    sel.innerHTML = '';
-    Object.values(grade).forEach(s => {
-      const opt = document.createElement('option');
-      opt.value = s.nome||s.id||'';
-      opt.textContent = `${s.nome||''} ${s.inicio||''}`;
-      sel.appendChild(opt);
+    // Data padrão = hoje
+    const ciData = qs('ci-data');
+    if (ciData && !ciData.value) ciData.value = new Date().toISOString().split('T')[0];
+
+    // Preenche select de turma a partir de configuracoes/horarios
+    const horDoc = await db.collection('configuracoes').doc('horarios').get();
+    const grade  = horDoc.exists ? horDoc.data() : {};
+    const sel    = qs('ci-turma');
+    // Coleta todas as turmas únicas de todos os dias
+    const turmasSet = new Set();
+    Object.entries(grade).forEach(([k, v]) => {
+      if (k === 'limites') return;
+      if (Array.isArray(v)) v.forEach(t => { if (t && !t.includes('Sem treinos')) turmasSet.add(t); });
     });
-    if (!sel.options.length) {
-      const opt = document.createElement('option'); opt.value='geral'; opt.textContent='Aula Geral';
-      sel.appendChild(opt);
-    }
+    sel.innerHTML = [...turmasSet].sort().map(t => `<option value="${t}">${t}</option>`).join('');
+    if (!sel.options.length) sel.innerHTML = '<option value="Aula Geral">Aula Geral</option>';
 
     this.carregarTurmasPainel().catch(()=>{});
     qs('checkin-turmas').innerHTML = qs('painel-turmas').innerHTML;
@@ -1275,10 +1280,16 @@ const rec = {
   async lancarPresencaManual() {
     if (!this._ciAlunoId) { toast('Selecione um aluno','error'); return; }
     const turma = qs('ci-turma').value;
+    const dataVal = qs('ci-data').value || new Date().toISOString().split('T')[0];
+    // Converte data para timestamp (meia-noite no horário local)
+    const [y,m,d] = dataVal.split('-').map(Number);
+    const ts = new Date(y, m-1, d).getTime();
+    // Formato de data legível igual ao app: DD/MM/YYYY
+    const dataStr = `${String(d).padStart(2,'0')}/${String(m).padStart(2,'0')}/${y}`;
     try {
       await db.collection('checkins').add({
         alunoId: this._ciAlunoId, nomeAluno: this._ciAlunoNome,
-        turma, data: Date.now(), tipo: 'manual', lancadoPor: 'recepcao'
+        turma, data: ts, dataStr, tipo: 'manual', lancadoPor: 'recepcao'
       });
       toast('✅ Presença registrada!','success');
       this._ciAlunoId = null; this._ciAlunoNome = null;

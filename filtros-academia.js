@@ -159,8 +159,8 @@ const GaditasFiltros = {
         if (document.getElementById('nav-financeiro')) return;
         // Professor não vê o financeiro
         if (typeof auth !== 'undefined' && auth.role === 'professor') return;
-        // Financeiro: só mostra o botão do financeiro
-        if (typeof auth !== 'undefined' && auth.role === 'financeiro') {
+        // Financeiro: só mostra o botão do financeiro (se tiver acesso)
+        if (typeof auth !== 'undefined' && auth.role === 'financeiro' && auth.podeFin()) {
             const nav = document.querySelector('.bottom-nav');
             if (!nav) return;
             const btn = document.createElement('button');

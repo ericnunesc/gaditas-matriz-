@@ -3483,18 +3483,26 @@ const academia = {
     },
 
     async limparIndicadosJaGraduados() {
-        // Busca todos e filtra no cliente — evita problemas de índice/tipo no Firestore
         const snap = await db.collection('alunos').get();
-        const indicados = snap.docs.filter(d => {
+        const paraLimpar = snap.docs.filter(d => {
             const a = d.data();
             const mc = a.modalidadesConvocado || {};
-            return a.aspiranteGraduacao || mc.jiujitsu || mc.muaythai || a.indicadoFaixa;
+            const temIndicacao = a.aspiranteGraduacao || mc.jiujitsu || mc.muaythai || a.indicadoFaixa;
+            if (!temIndicacao) return false;
+            // Só remove se tiver prova de graduação: faixa mudou ou tem graduacaoPendente/historicoGraduacao recente
+            const faixaMudou = a.indicadoFaixaAtual && a.faixa && a.faixa !== a.indicadoFaixaAtual;
+            const faixaMTMudou = a.indicadoFaixaAtualMT && a.faixaMT && a.faixaMT !== a.indicadoFaixaAtualMT;
+            const foiGraduado = !!a.graduacaoPendente;
+            return faixaMudou || faixaMTMudou || foiGraduado;
         });
-        if (!indicados.length) { alert('Nenhum aluno indicado encontrado.'); return; }
-        const nomes = indicados.map(d => d.data().nome).sort().join('\n');
-        if (!confirm(`Remover indicação de ${indicados.length} aluno(s)?\n\n${nomes}`)) return;
+        if (!paraLimpar.length) {
+            alert('Nenhum aluno com indicação desatualizada encontrado.\n\nSomente alunos que já foram graduados (faixa mudou) são removidos automaticamente.\nPara os demais, use o ✕ individualmente.');
+            return;
+        }
+        const nomes = paraLimpar.map(d => d.data().nome).sort().join('\n');
+        if (!confirm(`Remover indicação de ${paraLimpar.length} aluno(s) que já foram graduados?\n\n${nomes}`)) return;
         const batch = db.batch();
-        indicados.forEach(d => batch.update(d.ref, {
+        paraLimpar.forEach(d => batch.update(d.ref, {
             aspiranteGraduacao: false,
             'modalidadesConvocado.jiujitsu': false,
             'modalidadesConvocado.muaythai': false,
@@ -3503,7 +3511,7 @@ const academia = {
             indicadoFaixaAtual: '',
         }));
         await batch.commit();
-        alert(`✅ ${indicados.length} indicação(ões) removida(s)!`);
+        alert(`✅ ${paraLimpar.length} indicação(ões) removida(s)!`);
         this.renderAlunos();
     },
 

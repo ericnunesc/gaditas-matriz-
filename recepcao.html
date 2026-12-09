@@ -503,24 +503,20 @@ input,select{font-family:inherit}
         </div>
         <div class="form-group">
           <label class="form-label">Data de Nascimento</label>
-          <input class="form-input" id="cad-nasc" type="date">
+          <input class="form-input" id="cad-nasc" type="date" onchange="rec.atualizarFaixasCadastro()">
         </div>
       </div>
       <div class="form-row">
         <div class="form-group">
           <label class="form-label">Modalidade</label>
-          <select class="form-select" id="cad-mod">
+          <select class="form-select" id="cad-mod" onchange="rec.atualizarFaixasCadastro()">
             <option value="jiujitsu">Jiu-Jitsu</option>
-            <option value="muaythai">Muay Thai</option>
           </select>
         </div>
         <div class="form-group">
           <label class="form-label">Faixa inicial</label>
           <select class="form-select" id="cad-faixa">
             <option value="Branca">Branca</option>
-            <option value="Azul">Azul</option>
-            <option value="Roxa">Roxa</option>
-            <option value="Marrom">Marrom</option>
           </select>
         </div>
       </div>
@@ -1133,7 +1129,57 @@ const rec = {
   // ── CADASTRO DE ALUNO ──────────────────────────────────────────
   abrirModalCadastro() {
     ['cad-nome','cad-email','cad-tel','cad-cpf'].forEach(id => { const el=qs(id); if(el) el.value=''; });
+    const nascEl = qs('cad-nasc'); if (nascEl) nascEl.value = '';
+    this._carregarModalidades();
     this.abrirModal('modal-cadastro');
+  },
+
+  async _carregarModalidades() {
+    const sel = qs('cad-mod');
+    try {
+      // Busca modalidades distintas dos alunos ativos (fonte de verdade)
+      const snap = await db.collection('alunos').where('status','==','ativo').get();
+      const mods = new Set();
+      snap.docs.forEach(d => { const m = d.data().modalidade; if (m && m !== 'ambos') mods.add(m); });
+      if (!mods.size) { mods.add('jiujitsu'); mods.add('muaythai'); }
+      const labels = { jiujitsu:'🥋 Jiu-Jitsu', muaythai:'🥊 Muay Thai' };
+      sel.innerHTML = [...mods].sort().map(m => `<option value="${m}">${labels[m]||m}</option>`).join('');
+    } catch(_) {
+      sel.innerHTML = '<option value="jiujitsu">🥋 Jiu-Jitsu</option><option value="muaythai">🥊 Muay Thai</option>';
+    }
+    this.atualizarFaixasCadastro();
+  },
+
+  atualizarFaixasCadastro() {
+    const mod  = qs('cad-mod').value;
+    const nasc = qs('cad-nasc').value;
+    const sel  = qs('cad-faixa');
+    const atual = sel.value;
+
+    // Calcula idade
+    let idade = 99;
+    if (nasc) {
+      const d = new Date(nasc);
+      idade = new Date().getFullYear() - d.getFullYear();
+      const m = new Date().getMonth() - d.getMonth();
+      if (m < 0 || (m === 0 && new Date().getDate() < d.getDate())) idade--;
+    }
+
+    const isKids = idade < 16;
+    const isMT   = mod === 'muaythai';
+
+    let faixas;
+    if (isMT) {
+      faixas = ['Branca','Amarela','Laranja','Verde','Azul','Vermelha','Marrom','Preta'];
+    } else if (isKids) {
+      // Jiu-Jitsu infantil (< 16 anos)
+      faixas = ['Branca','Cinza/Branca','Cinza','Cinza/Preta','Amarela/Branca','Amarela','Amarela/Preta','Laranja/Branca','Laranja','Laranja/Preta','Verde/Branca','Verde','Verde/Preta'];
+    } else {
+      // Jiu-Jitsu adulto
+      faixas = ['Branca','Azul','Roxa','Marrom','Preta'];
+    }
+
+    sel.innerHTML = faixas.map(f => `<option value="${f}" ${f===atual?'selected':''}>${f}</option>`).join('');
   },
 
   async salvarAluno() {

@@ -126,6 +126,41 @@ input,select{font-family:inherit}
 .grid2{display:grid;grid-template-columns:1fr 1fr;gap:16px}
 @media(max-width:900px){.grid4{grid-template-columns:repeat(2,1fr)}.grid3{grid-template-columns:repeat(2,1fr)}}
 
+/* ── MOBILE ────────────────────────────────────────────────────── */
+@media(max-width:600px){
+  :root{--sidebar-w:0px}
+  .sidebar{
+    top:auto;bottom:0;left:0;right:0;width:100%;height:auto;
+    border-right:none;border-top:1px solid var(--border);
+    padding:6px 4px 10px;
+    display:flex;flex-direction:row;gap:0;overflow-x:auto;overflow-y:hidden;
+  }
+  .sidebar-section{display:none}
+  .nav-item{
+    flex-direction:column;gap:2px;padding:6px 8px;
+    font-size:0.6rem;min-width:60px;text-align:center;border-radius:8px;
+  }
+  .nav-icon{font-size:1.1rem;width:auto}
+  .nav-badge{margin-left:0;margin-top:2px}
+  .main{
+    margin-left:0;padding:16px 12px 80px;
+  }
+  .page-title{font-size:1.1rem}
+  .page-sub{font-size:0.72rem;margin-bottom:14px}
+  .aluno-row{
+    flex-wrap:wrap;gap:8px;padding:12px 10px;
+  }
+  .aluno-row > div:last-child{
+    width:100%;display:flex;gap:6px;flex-wrap:wrap;margin-left:48px;
+  }
+  .aluno-name{font-size:0.85rem}
+  .aluno-info{font-size:0.68rem}
+  .grid4{grid-template-columns:repeat(2,1fr)}
+  .grid3{grid-template-columns:repeat(2,1fr)}
+  .grid2{grid-template-columns:1fr}
+  .tbl th,.tbl td{font-size:0.68rem;padding:6px 8px}
+}
+
 /* STAT CARD */
 .stat-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px}
 .stat-label{font-size:0.68rem;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px}
@@ -754,15 +789,16 @@ const rec = {
       const status = a.status === 'trancado' ? '<span class="badge badge-red">Trancado</span>' :
                      a.status === 'inativo'  ? '<span class="badge badge-gray">Inativo</span>' :
                      '<span class="badge badge-green">Ativo</span>';
+      const contato = [a.email, a.telefone].filter(Boolean).join(' · ');
       return `<div class="aluno-row" onclick="rec.abrirFicha('${a.id}')">
         <div class="aluno-avatar">${inicial(a.nome)}</div>
-        <div style="flex:1;min-width:0">
-          <div class="aluno-name">${a.nome||'—'}</div>
-          <div class="aluno-info">${a.email||''} ${a.telefone ? '· ' + a.telefone : ''}</div>
-        </div>
-        <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
-          <span class="tag-faixa">${a.faixa||'—'} ${a.grau!=null?'·'+a.grau+'G':''}</span>
-          ${status}
+        <div style="flex:1;min-width:0;overflow:hidden">
+          <div class="aluno-name" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${a.nome||'—'}</div>
+          <div class="aluno-info" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${contato}</div>
+          <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">
+            <span class="tag-faixa">${a.faixa||'—'}${a.grau!=null?' · '+a.grau+'G':''}</span>
+            ${status}
+          </div>
         </div>
       </div>`;
     }).join('');

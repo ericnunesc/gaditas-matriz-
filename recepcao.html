@@ -1068,7 +1068,7 @@ const rec = {
             <div class="fatura-actions">
               <button class="btn btn-secondary btn-sm" onclick="rec.copiarPix('${f.id}',this)">📋 Copiar PIX</button>
               <button class="btn btn-green btn-sm" onclick="rec.receberEspecie('${f.id}',${f.value})">💵 Espécie</button>
-              <button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:1px solid #86efac" onclick="rec.enviarFaturaWa('${f.id}',${f.value},'${f.dueDate}',${JSON.stringify(f.invoiceUrl||f.bankSlipUrl||'')})">💬 Enviar</button>
+              <button class="btn btn-sm" style="background:#dcfce7;color:#15803d;border:1px solid #86efac" onclick="rec.enviarFaturaWa('${f.id}')">💬 Enviar</button>
               <button class="btn btn-sm" style="background:#fee2e2;color:#ef4444;border:1px solid #fca5a5" onclick="rec.excluirFatura('${f.id}',this)">🗑️ Excluir</button>
             </div>
           </div>`;
@@ -1095,25 +1095,22 @@ const rec = {
     }
   },
 
-  async enviarFaturaWa(faturaId, valor, venc, linkDireto) {
+  async enviarFaturaWa(faturaId) {
     const tel = this._finAlunoTel;
     if (!tel) { toast('Aluno sem telefone cadastrado','error'); return; }
-    // Se não tiver link direto, busca o invoiceUrl no Asaas
-    let link = linkDireto;
-    if (!link) {
-      try {
-        const r = await fetch(`/api/asaas?endpoint=payments/${encodeURIComponent(faturaId)}`);
-        const d = await r.json();
-        link = d.invoiceUrl || d.bankSlipUrl || '';
-      } catch(_) {}
-    }
-    const nomeAluno = qs('fin-aluno-nome').textContent.replace('💰 ','').trim();
-    const valorFmt = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(valor);
-    const dataFmt = venc ? venc.split('-').reverse().join('/') : '';
-    let msg = `Olá ${nomeAluno.split(' ')[0]}! 👋\n\nSegue sua fatura Gaditas Academy:\n💰 Valor: *${valorFmt}*\n📅 Vencimento: *${dataFmt}*`;
-    if (link) msg += `\n\n🔗 Link para pagamento:\n${link}`;
-    msg += '\n\nQualquer dúvida, estamos à disposição! 🥋';
-    window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+    toast('Buscando fatura...','info');
+    try {
+      const r = await fetch(`/api/asaas?endpoint=payments/${encodeURIComponent(faturaId)}`);
+      const f = await r.json();
+      const nomeAluno = qs('fin-aluno-nome').textContent.replace('💰 ','').trim();
+      const valorFmt = new Intl.NumberFormat('pt-BR',{style:'currency',currency:'BRL'}).format(f.value||0);
+      const dataFmt = (f.dueDate||'').split('-').reverse().join('/');
+      const link = f.invoiceUrl || f.bankSlipUrl || '';
+      let msg = `Olá ${nomeAluno.split(' ')[0]}! 👋\n\nSegue sua fatura Gaditas Academy:\n💰 Valor: *${valorFmt}*\n📅 Vencimento: *${dataFmt}*`;
+      if (link) msg += `\n\n🔗 Link para pagamento:\n${link}`;
+      msg += '\n\nQualquer dúvida, estamos à disposição! 🥋';
+      window.open(`https://wa.me/${tel}?text=${encodeURIComponent(msg)}`, '_blank');
+    } catch(e) { toast('Erro ao buscar fatura: '+e.message,'error'); }
   },
 
   async copiarPix(faturaId, btn) {

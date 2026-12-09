@@ -785,11 +785,19 @@ const rec = {
       lista.innerHTML = '<div class="empty"><div class="empty-icon">😶</div><div class="empty-text">Nenhum aluno encontrado</div></div>';
       return;
     }
+    // Mapa id→nome para resolver titular dos dependentes
+    const alunosMap = {};
+    this._allAlunos.forEach(a => { alunosMap[a.id] = a.nome; });
+
     lista.innerHTML = res.map(a => {
       const status = a.status === 'trancado' ? '<span class="badge badge-red">Trancado</span>' :
                      a.status === 'inativo'  ? '<span class="badge badge-gray">Inativo</span>' :
                      '<span class="badge badge-green">Ativo</span>';
       const contato = [a.email, a.telefone].filter(Boolean).join(' · ');
+      const titularNome = a.responsavelId ? alunosMap[a.responsavelId] : null;
+      const depTag = titularNome
+        ? `<span style="font-size:0.62rem;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;border-radius:4px;padding:1px 7px;font-weight:700">👨‍👧 Dep. de ${titularNome}</span>`
+        : '';
       return `<div class="aluno-row" onclick="rec.abrirFicha('${a.id}')">
         <div class="aluno-avatar">${inicial(a.nome)}</div>
         <div style="flex:1;min-width:0;overflow:hidden">
@@ -798,6 +806,7 @@ const rec = {
           <div style="margin-top:4px;display:flex;gap:6px;flex-wrap:wrap">
             <span class="tag-faixa">${a.faixa||'—'}${a.grau!=null?' · '+a.grau+'G':''}</span>
             ${status}
+            ${depTag}
           </div>
         </div>
       </div>`;
@@ -839,7 +848,25 @@ const rec = {
       return new Date().getFullYear() - new Date(d).getFullYear() + ' anos';
     })() : '—';
 
+    // Resolve nome do titular se for dependente
+    let titularNome = '';
+    if (a.responsavelId) {
+      const titDoc = await db.collection('alunos').doc(a.responsavelId).get().catch(()=>null);
+      if (titDoc && titDoc.exists) titularNome = titDoc.data().nome || '';
+    }
+    const depBanner = titularNome
+      ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-bottom:16px;display:flex;align-items:center;gap:10px">
+          <span style="font-size:1.3rem">👨‍👧</span>
+          <div>
+            <div style="font-size:0.7rem;font-weight:800;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.5px">Aluno Dependente</div>
+            <div style="font-size:0.82rem;color:#1e40af;margin-top:1px">Financeiro vinculado ao titular: <strong>${titularNome}</strong></div>
+          </div>
+          <button class="btn btn-sm" style="margin-left:auto;background:#2563eb;color:#fff;border:none;white-space:nowrap" onclick="rec.abrirFinAluno('${a.responsavelId}','${titularNome.replace(/'/g,"\\'")}')">💰 Ver titular</button>
+        </div>`
+      : '';
+
     qs('ficha-body').innerHTML = `
+      ${depBanner}
       <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)">
         <div style="width:56px;height:56px;border-radius:50%;background:var(--accent);color:#fff;font-size:1.4rem;font-weight:900;display:flex;align-items:center;justify-content:center;flex-shrink:0">${inicial(a.nome)}</div>
         <div>
@@ -856,7 +883,7 @@ const rec = {
       </div>
       <hr class="divider">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
-        <button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${id}','${(a.nome||'').replace(/'/g,'\\\'')}')" >💰 Ver Financeiro</button>
+        ${!titularNome ? `<button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${id}','${(a.nome||'').replace(/'/g,'\\\'')}')" >💰 Ver Financeiro</button>` : ''}
         ${a.telefone ? `<button class="btn btn-green btn-sm" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 WhatsApp</button>` : ''}
         <button class="btn btn-ghost btn-sm" onclick="rec.editarAluno('${id}')">✏️ Editar</button>
       </div>`;

@@ -428,6 +428,25 @@ input,select{font-family:inherit}
           </button>
         </div>
       </div>
+
+      <div class="card" style="max-width:600px;margin-top:16px">
+        <div class="card-title">Enviar link de cadastro por WhatsApp</div>
+        <p style="font-size:0.78rem;color:var(--sub);margin-bottom:12px">Digite o número do interessado e envie o link de matrícula direto no WhatsApp.</p>
+        <div style="display:flex;gap:8px;align-items:flex-end">
+          <div class="form-group" style="flex:1;margin-bottom:0">
+            <label class="form-label">Número do WhatsApp</label>
+            <input class="form-input" id="mat-tel" type="tel" placeholder="(79) 99999-9999"
+              oninput="this.value=this.value.replace(/\D/g,'')"
+              onkeydown="if(event.key==='Enter') rec.enviarLinkMatricula()">
+          </div>
+          <button class="btn btn-green" style="white-space:nowrap" onclick="rec.enviarLinkMatricula()">
+            💬 Enviar via WhatsApp
+          </button>
+        </div>
+        <div style="margin-top:10px;font-size:0.7rem;color:var(--sub)">
+          Link: <span style="color:var(--accent);font-weight:600">gaditas-matriz.vercel.app/cadastro.html</span>
+        </div>
+      </div>
     </div>
 
     <!-- ── AGENDA / CHECK-IN ───────────────────── -->
@@ -1131,6 +1150,16 @@ const rec = {
   },
 
   // ── CADASTRO DE ALUNO ──────────────────────────────────────────
+  enviarLinkMatricula() {
+    const tel = (qs('mat-tel').value || '').replace(/\D/g,'');
+    if (!tel || tel.length < 10) { toast('Digite um número válido com DDD','error'); return; }
+    const link = 'https://gaditas-matriz.vercel.app/cadastro.html';
+    const msg  = encodeURIComponent(`Olá! Segue o link para realizar seu cadastro na Gaditas Academy 🥋\n\n${link}`);
+    const numero = tel.startsWith('55') ? tel : `55${tel}`;
+    window.open(`https://wa.me/${numero}?text=${msg}`, '_blank');
+    qs('mat-tel').value = '';
+  },
+
   abrirModalCadastro() {
     ['cad-nome','cad-email','cad-tel','cad-cpf'].forEach(id => { const el=qs(id); if(el) el.value=''; });
     const nascEl = qs('cad-nasc'); if (nascEl) nascEl.value = '';

@@ -724,6 +724,9 @@ const rec = {
     // Ativos = quem não está trancado/inativo
     qs('stat-ativos').textContent = this._allAlunos.filter(a => a.status !== 'trancado' && a.status !== 'inativo').length;
 
+    // Renderiza lista alfabética imediatamente
+    this.buscarAlunos();
+
     // Inadimplentes via Asaas (alunos ativos com OVERDUE)
     this._carregarStatInad();
   },
@@ -742,17 +745,7 @@ const rec = {
     }
   },
 
-  buscarAlunos() {
-    const q = qs('aluno-search').value.trim().toLowerCase();
-    const lista = qs('alunos-lista');
-    if (!q) {
-      lista.innerHTML = '<div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">Digite para buscar um aluno</div></div>';
-      return;
-    }
-    const res = this._allAlunos.filter(a =>
-      (a.nome||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q)
-    ).slice(0, 20);
-
+  _renderListaAlunos(lista, res) {
     if (!res.length) {
       lista.innerHTML = '<div class="empty"><div class="empty-icon">😶</div><div class="empty-text">Nenhum aluno encontrado</div></div>';
       return;
@@ -773,6 +766,21 @@ const rec = {
         </div>
       </div>`;
     }).join('');
+  },
+
+  buscarAlunos() {
+    const q = qs('aluno-search').value.trim().toLowerCase();
+    const lista = qs('alunos-lista');
+    if (!q) {
+      const todos = [...this._allAlunos].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt'));
+      this._renderListaAlunos(lista, todos);
+      return;
+    }
+    const res = this._allAlunos.filter(a =>
+      (a.nome||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q)
+    ).sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt')).slice(0, 30);
+
+    this._renderListaAlunos(lista, res);
   },
 
   // ── FICHA DO ALUNO ─────────────────────────────────────────────

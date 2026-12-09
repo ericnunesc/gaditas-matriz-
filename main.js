@@ -5819,10 +5819,10 @@ const academia = {
 
     async _toggleAcessoFinAdmin(id, atual) {
         const novo = !atual;
-        // sessaoVersao incrementada força re-login do usuário afetado
-        await db.collection('professores').doc(id).update({ acessoFinanceiro: novo, sessaoVersao: Date.now() });
-        this.renderProfessores();
-        toast(`Acesso financeiro ${novo ? 'concedido' : 'revogado'}. O usuário precisará fazer login novamente para aplicar.`, 'info');
+        try {
+            await db.collection('professores').doc(id).update({ acessoFinanceiro: novo, sessaoVersao: Date.now() });
+            this.renderProfessores();
+        } catch(e) { alert('Erro ao atualizar permissão: ' + e.message); }
     },
 
     async excluirUsuarioFinanceiro(id) {

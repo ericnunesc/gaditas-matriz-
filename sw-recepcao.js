@@ -1,4 +1,4 @@
-const CACHE = 'recepcao-v3';
+const CACHE = 'recepcao-v5';
 const PRECACHE = [
   '/recepcao.html',
   '/manifest-recepcao.json',

@@ -745,31 +745,18 @@ const rec = {
     try {
       const doc = await db.collection('configuracoes').doc('horarios').get();
       const grade = doc.exists ? doc.data() : {};
-      const dias = ['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
-      const diaKey = dias[new Date().getDay()];
+      const diaIdx = String(new Date().getDay()); // '0'=domingo … '6'=sábado
       const agora = new Date();
       const hhmm = agora.getHours() * 60 + agora.getMinutes();
 
-      // grade pode ser { segunda: ['BJJ 06:00','Muay 19:00',...], ... }
-      // ou objeto de slots com { dias:[], inicio, fim, nome }
       const turmasHoje = [];
+      const listaDia = grade[diaIdx];
 
-      // Formato array de strings por dia (formato real do Firestore)
-      if (Array.isArray(grade[diaKey])) {
-        grade[diaKey].filter(t => t && !t.includes('Sem treinos')).forEach(t => {
-          // Extrai horário do nome da turma se tiver (ex: "BJJ 06:00")
+      if (Array.isArray(listaDia)) {
+        listaDia.filter(t => t && !t.includes('Sem treinos')).forEach(t => {
           const m = t.match(/(\d{1,2}):(\d{2})/);
           const minutos = m ? parseInt(m[1])*60+parseInt(m[2]) : 0;
           turmasHoje.push({ nome: t, minutos });
-        });
-      } else {
-        // Formato objeto de slots
-        Object.values(grade).forEach(s => {
-          if (typeof s !== 'object' || !s.dias) return;
-          if (!(s.dias||[]).includes(diaKey)) return;
-          const m = (s.inicio||'').match(/(\d{1,2}):(\d{2})/);
-          const minutos = m ? parseInt(m[1])*60+parseInt(m[2]) : 0;
-          turmasHoje.push({ nome: s.nome||'Turma', inicio: s.inicio, fim: s.fim, minutos });
         });
       }
 
@@ -818,7 +805,13 @@ const rec = {
         const nascStr = a.nascimento || a.dataNascimento || '';
         const parts = nascStr.includes('/') ? nascStr.split('/') : nascStr.split('-').reverse();
         const idade = yyyy - parseInt(parts[2]);
-        alertas.push({ icon:'🎂', cor:'#f59e0b', txt:`<strong>${a.nome}</strong> faz ${idade} anos hoje!` });
+        const tel = (a.telefone || a.whatsapp || a.celular || '').replace(/\D/g,'');
+        const numero = tel ? (tel.startsWith('55') ? tel : `55${tel}`) : '';
+        const msgWa = numero
+          ? `<a href="https://wa.me/${numero}?text=${encodeURIComponent(`Olá ${a.nome.split(' ')[0]}! 🎂 A equipe Gaditas Academy deseja a você um feliz aniversário! Que seja um dia muito especial! 🥋🎉`)}" target="_blank"
+              style="margin-left:8px;background:#25d366;color:#fff;border-radius:6px;padding:3px 8px;font-size:0.7rem;text-decoration:none;white-space:nowrap">💬 Parabéns</a>`
+          : '';
+        alertas.push({ icon:'🎂', cor:'#f59e0b', txt:`<strong>${a.nome}</strong> faz ${idade} anos hoje!${msgWa}` });
       });
 
       // 📋 Novos cadastros nos últimos 7 dias

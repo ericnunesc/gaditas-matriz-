@@ -1620,7 +1620,7 @@ const auth = {
     },
 
     async sucesso() {
-        localStorage.setItem('gaditas_sessao', JSON.stringify({ id: this.currentUser.id, role: this.role }));
+        localStorage.setItem('gaditas_sessao', JSON.stringify({ id: this.currentUser.id, role: this.role, sessaoVersao: this.currentUser.sessaoVersao || null }));
         await i18n.init();
         i18n._applyStatic();
         document.getElementById('screen-login').classList.add('hidden');
@@ -1994,8 +1994,14 @@ const auth = {
             } else if (sessao.role === 'financeiro') {
                 const snap = await db.collection('professores').doc(sessao.id).get();
                 if (!snap.exists) { localStorage.removeItem('gaditas_sessao'); return false; }
+                // Se sessaoVersao mudou desde o login, invalida a sessão
+                const d = snap.data();
+                if (d.sessaoVersao && sessao.sessaoVersao !== d.sessaoVersao) {
+                    localStorage.removeItem('gaditas_sessao');
+                    return false;
+                }
                 this.role = 'financeiro';
-                this.currentUser = { id: snap.id, ...snap.data() };
+                this.currentUser = { id: snap.id, ...d };
             } else if (sessao.role === 'professor') {
                 // Professor pode estar em 'professores' (externo) ou em 'alunos' (promovido)
                 const snapProf = await db.collection('professores').doc(sessao.id).get();
@@ -5813,8 +5819,10 @@ const academia = {
 
     async _toggleAcessoFinAdmin(id, atual) {
         const novo = !atual;
-        await db.collection('professores').doc(id).update({ acessoFinanceiro: novo });
+        // sessaoVersao incrementada força re-login do usuário afetado
+        await db.collection('professores').doc(id).update({ acessoFinanceiro: novo, sessaoVersao: Date.now() });
         this.renderProfessores();
+        toast(`Acesso financeiro ${novo ? 'concedido' : 'revogado'}. O usuário precisará fazer login novamente para aplicar.`, 'info');
     },
 
     async excluirUsuarioFinanceiro(id) {

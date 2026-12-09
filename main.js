@@ -3490,9 +3490,11 @@ const academia = {
             const jjGraduou = a.indicadoFaixaAtual && a.faixa && a.faixa !== a.indicadoFaixaAtual;
             // MT: faixaMT atual mudou
             const mtGraduou = a.indicadoFaixaAtualMT && a.faixaMT && a.faixaMT !== a.indicadoFaixaAtualMT;
-            // Também limpa se modalidadesConvocado está tudo false (já foi graduado pelo exame)
+            // Já foi graduado pelo exame
             const exameFeito = a.aspiranteGraduacao === false && !a.modalidadesConvocado?.jiujitsu && !a.modalidadesConvocado?.muaythai;
-            return jjGraduou || mtGraduou || exameFeito;
+            // Indicação antiga (campo indicadoFaixaAtual não existia) — inclui para limpeza
+            const dadosAntigos = !a.indicadoFaixaAtual && !a.indicadoFaixaAtualMT;
+            return jjGraduou || mtGraduou || exameFeito || dadosAntigos;
         });
         if (!paraLimpar.length) { alert('Nenhum aluno com indicação desatualizada encontrado.'); return; }
         if (!confirm(`Remover indicação de ${paraLimpar.length} aluno(s) que já foram graduados?`)) return;

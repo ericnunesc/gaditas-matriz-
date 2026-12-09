@@ -5272,9 +5272,10 @@ const academia = {
         ui.showTab('tab-alunos');
     },
 
-    abrirAlterarSenha(idParam, nomeParam) {
+    abrirAlterarSenha(idParam, nomeParam, emailParam) {
         const id = idParam || document.getElementById('edit-aluno-id')?.value;
         const nome = nomeParam || document.getElementById('nome-aluno')?.value || 'este aluno';
+        const email = emailParam || '';
         if (!id) return;
         document.getElementById('modal-alterar-senha-aluno')?.remove();
         const m = document.createElement('div');
@@ -5288,7 +5289,7 @@ const academia = {
                     style="width:100%;padding:11px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.8rem;box-sizing:border-box;margin-bottom:12px;">
                 <div id="senha-status" style="font-size:0.65rem;min-height:16px;margin-bottom:12px;"></div>
                 <div style="display:flex;gap:8px;">
-                    <button onclick="academia.confirmarAlterarSenha('${id}')"
+                    <button onclick="academia.confirmarAlterarSenha('${id}','${email.replace(/'/g,"\\'")}')"
                         style="flex:2;padding:11px;background:#f59e0b;border:none;color:#000;border-radius:8px;font-size:0.75rem;font-weight:800;cursor:pointer;">✅ Confirmar</button>
                     <button onclick="document.getElementById('modal-alterar-senha-aluno').remove()"
                         style="flex:1;padding:11px;background:#334155;border:none;color:white;border-radius:8px;font-size:0.75rem;font-weight:700;cursor:pointer;">Cancelar</button>
@@ -5298,7 +5299,7 @@ const academia = {
         setTimeout(() => document.getElementById('input-nova-senha')?.focus(), 100);
     },
 
-    async confirmarAlterarSenha(uid) {
+    async confirmarAlterarSenha(uid, email) {
         const senha = document.getElementById('input-nova-senha')?.value || '';
         const status = document.getElementById('senha-status');
         if (senha.length < 6) { if (status) { status.style.color='#ef4444'; status.textContent='A senha precisa ter pelo menos 6 caracteres.'; } return; }
@@ -5307,7 +5308,7 @@ const academia = {
             const res = await fetch('/api/alterar-senha', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ uid, novaSenha: senha })
+                body: JSON.stringify({ uid, email, novaSenha: senha })
             });
             const json = await res.json();
             if (!res.ok) throw new Error(json.error || 'Erro desconhecido');
@@ -5526,7 +5527,7 @@ const academia = {
                 ${isAdmin ? `<button onclick="academia._meSalvar('${id}')" style="flex:2; padding:13px; background:#3b82f6; border:none; color:white; border-radius:10px; font-weight:800; cursor:pointer; font-size:0.85rem;">💾 SALVAR ALTERAÇÕES</button>` : ''}
                 <button onclick="document.getElementById('modal-editar-atleta').remove()" style="flex:1; padding:13px; background:#334155; border:none; color:white; border-radius:10px; font-weight:800; cursor:pointer; font-size:0.85rem;">✕ FECHAR</button>
             </div>
-            ${isAdmin ? `<button onclick="academia.abrirAlterarSenha('${id}','${(a.nome||'').replace(/'/g,"\\'")}',true)" style="width:100%; margin-top:10px; padding:11px; background:#0f172a; border:1px solid #f59e0b55; color:#fbbf24; border-radius:10px; font-size:0.75rem; font-weight:700; cursor:pointer;">🔑 Alterar Senha do Aluno</button>` : ''}
+            ${isAdmin ? `<button onclick="academia.abrirAlterarSenha('${id}','${(a.nome||'').replace(/'/g,"\\'")}','${(a.email||'').replace(/'/g,"\\'")}')" style="width:100%; margin-top:10px; padding:11px; background:#0f172a; border:1px solid #f59e0b55; color:#fbbf24; border-radius:10px; font-size:0.75rem; font-weight:700; cursor:pointer;">🔑 Alterar Senha do Aluno</button>` : ''}
         </div>`;
 
         modal.addEventListener('click', e => { if (e.target === modal) modal.remove(); });

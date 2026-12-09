@@ -17,14 +17,40 @@ export default async function handler(req, res) {
     if (req.method === 'OPTIONS') return res.status(200).end();
     if (req.method !== 'POST') return res.status(405).json({ error: 'Method not allowed' });
 
-    const { uid, novaSenha } = req.body || {};
-    if (!uid || !novaSenha || novaSenha.length < 6) {
-        return res.status(400).json({ error: 'uid e novaSenha (mín. 6 chars) são obrigatórios' });
+    const { uid, email, novaSenha } = req.body || {};
+    if (!novaSenha || novaSenha.length < 6) {
+        return res.status(400).json({ error: 'novaSenha (mín. 6 chars) é obrigatória' });
     }
 
     try {
-        await admin.auth().updateUser(uid, { password: novaSenha });
-        return res.status(200).json({ ok: true });
+        // Tenta pelo UID do Auth primeiro
+        if (uid) {
+            try {
+                await admin.auth().updateUser(uid, { password: novaSenha });
+                return res.status(200).json({ ok: true });
+            } catch (e) {
+                if (e.code !== 'auth/user-not-found') throw e;
+            }
+        }
+
+        // Se não encontrou pelo UID, busca pelo email
+        if (email) {
+            let authUser;
+            try {
+                authUser = await admin.auth().getUserByEmail(email);
+            } catch (e) {
+                if (e.code === 'auth/user-not-found') {
+                    // Cria a conta no Auth
+                    authUser = await admin.auth().createUser({ email, password: novaSenha });
+                    return res.status(200).json({ ok: true, created: true });
+                }
+                throw e;
+            }
+            await admin.auth().updateUser(authUser.uid, { password: novaSenha });
+            return res.status(200).json({ ok: true });
+        }
+
+        return res.status(400).json({ error: 'uid ou email são obrigatórios' });
     } catch (e) {
         return res.status(500).json({ error: e.message });
     }

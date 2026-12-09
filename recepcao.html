@@ -736,45 +736,124 @@ const rec = {
         });
       });
 
-    // Turmas
+    // Turmas e alertas
     this.carregarTurmasPainel();
+    this.carregarAlertas();
   },
 
   async carregarTurmasPainel() {
     try {
-      const cfg = await db.collection('configuracoes').doc('admin_config').get();
-      const grade = cfg.data()?.gradeHorarios || {};
-      const diaSemana = ['domingo','segunda','terca','quarta','quinta','sexta','sabado'][new Date().getDay()];
-      const turmasHoje = Object.entries(grade)
-        .filter(([k]) => k.toLowerCase().includes(diaSemana) || (grade[k]?.dias||[]).includes(diaSemana));
+      const doc = await db.collection('configuracoes').doc('horarios').get();
+      const grade = doc.exists ? doc.data() : {};
+      const dias = ['domingo','segunda','terca','quarta','quinta','sexta','sabado'];
+      const diaKey = dias[new Date().getDay()];
+      const agora = new Date();
+      const hhmm = agora.getHours() * 60 + agora.getMinutes();
 
-      const slots = Object.values(grade);
-      const hojeSlots = slots.filter(s => (s.dias||[]).includes(diaSemana));
+      // grade pode ser { segunda: ['BJJ 06:00','Muay 19:00',...], ... }
+      // ou objeto de slots com { dias:[], inicio, fim, nome }
+      const turmasHoje = [];
 
-      let html = '';
-      if (hojeSlots.length === 0) {
-        html = '<div class="empty"><div class="empty-icon">🗓️</div><div class="empty-text">Sem turmas hoje</div></div>';
+      // Formato array de strings por dia (formato real do Firestore)
+      if (Array.isArray(grade[diaKey])) {
+        grade[diaKey].filter(t => t && !t.includes('Sem treinos')).forEach(t => {
+          // Extrai horário do nome da turma se tiver (ex: "BJJ 06:00")
+          const m = t.match(/(\d{1,2}):(\d{2})/);
+          const minutos = m ? parseInt(m[1])*60+parseInt(m[2]) : 0;
+          turmasHoje.push({ nome: t, minutos });
+        });
       } else {
-        hojeSlots.forEach(s => {
-          html += `<div style="display:flex;align-items:center;justify-content:space-between;padding:10px 0;border-bottom:1px solid var(--border);">
-            <div>
-              <div style="font-size:0.85rem;font-weight:700">${s.nome||'Turma'}</div>
-              <div style="font-size:0.72rem;color:var(--sub)">${s.inicio||''} – ${s.fim||''}</div>
-            </div>
-            <div style="text-align:right">
-              <span class="badge badge-blue">${s.modalidade||'—'}</span>
-            </div>
-          </div>`;
+        // Formato objeto de slots
+        Object.values(grade).forEach(s => {
+          if (typeof s !== 'object' || !s.dias) return;
+          if (!(s.dias||[]).includes(diaKey)) return;
+          const m = (s.inicio||'').match(/(\d{1,2}):(\d{2})/);
+          const minutos = m ? parseInt(m[1])*60+parseInt(m[2]) : 0;
+          turmasHoje.push({ nome: s.nome||'Turma', inicio: s.inicio, fim: s.fim, minutos });
         });
       }
-      // Fallback: busca gradeHorarios diretamente
-      if (!hojeSlots.length && slots.length === 0) {
-        const g2 = cfg.data()?.gradeHorarios;
-        html = '<div class="empty"><div class="empty-icon">🗓️</div><div class="empty-text">Sem turmas configuradas</div></div>';
+
+      turmasHoje.sort((a,b) => a.minutos - b.minutos);
+
+      if (!turmasHoje.length) {
+        qs('painel-turmas').innerHTML = '<div class="empty"><div class="empty-icon">🗓️</div><div class="empty-text">Sem turmas hoje</div></div>';
+        return;
       }
-      qs('painel-turmas').innerHTML = html || '<div class="empty"><div class="empty-text">Nenhuma turma hoje</div></div>';
+
+      qs('painel-turmas').innerHTML = turmasHoje.map(t => {
+        const passada = t.minutos && t.minutos < hhmm;
+        const proxima = !passada;
+        return `<div style="display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--border);opacity:${passada?0.45:1}">
+          <span style="font-size:1.1rem">${passada ? '✅' : '🕐'}</span>
+          <div style="flex:1">
+            <div style="font-size:0.85rem;font-weight:${proxima?'700':'500'};color:var(--text)">${t.nome}</div>
+            ${t.inicio ? `<div style="font-size:0.68rem;color:var(--sub)">${t.inicio}${t.fim?' – '+t.fim:''}</div>` : ''}
+          </div>
+          ${proxima ? '<span class="badge badge-blue" style="font-size:0.58rem">Hoje</span>' : ''}
+        </div>`;
+      }).join('');
     } catch(e) {
       qs('painel-turmas').innerHTML = '<div class="empty"><div class="empty-text">Erro ao carregar turmas</div></div>';
+    }
+  },
+
+  async carregarAlertas() {
+    const el = qs('painel-alertas');
+    el.innerHTML = '<div class="empty"><div class="spin">⏳</div></div>';
+    const alertas = [];
+    const hoje = new Date();
+    const dd = String(hoje.getDate()).padStart(2,'0');
+    const mm = String(hoje.getMonth()+1).padStart(2,'0');
+    const yyyy = hoje.getFullYear();
+
+    try {
+      // 🎂 Aniversariantes de hoje
+      const aniv = (this._allAlunos||[]).filter(a => {
+        const nasc = a.nascimento || a.dataNascimento || '';
+        if (!nasc) return false;
+        const parts = nasc.includes('/') ? nasc.split('/') : nasc.split('-').reverse();
+        return parts[0] === dd && parts[1] === mm;
+      });
+      aniv.forEach(a => {
+        const nascStr = a.nascimento || a.dataNascimento || '';
+        const parts = nascStr.includes('/') ? nascStr.split('/') : nascStr.split('-').reverse();
+        const idade = yyyy - parseInt(parts[2]);
+        alertas.push({ icon:'🎂', cor:'#f59e0b', txt:`<strong>${a.nome}</strong> faz ${idade} anos hoje!` });
+      });
+
+      // 📋 Novos cadastros nos últimos 7 dias
+      const seteDias = Date.now() - 7*24*60*60*1000;
+      const novos = (this._allAlunos||[]).filter(a => {
+        const ts = a.criadoEm?.toMillis?.() || a.criadoEm?.seconds*1000 || a.criadoEm || 0;
+        return ts >= seteDias;
+      });
+      if (novos.length) {
+        alertas.push({ icon:'🆕', cor:'#10b981', txt:`<strong>${novos.length} novo${novos.length>1?'s':''} aluno${novos.length>1?'s':''}</strong> cadastrado${novos.length>1?'s':''} nos últimos 7 dias` });
+      }
+
+      // ⚠️ Alunos trancados com presença hoje (tentativa de acesso)
+      const inicioHoje = new Date(yyyy, hoje.getMonth(), hoje.getDate()).getTime();
+      const checkSnap = await db.collection('checkins')
+        .where('data','>=', inicioHoje).get();
+      const idsCheckinHoje = new Set(checkSnap.docs.map(d => d.data().alunoId));
+      const trancadosPresentes = (this._allAlunos||[]).filter(a => a.status==='trancado' && idsCheckinHoje.has(a.id));
+      trancadosPresentes.forEach(a => {
+        alertas.push({ icon:'🔒', cor:'#ef4444', txt:`<strong>${a.nome}</strong> está trancado mas tentou fazer check-in hoje` });
+      });
+
+      if (!alertas.length) {
+        el.innerHTML = '<div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Sem alertas no momento</div></div>';
+        return;
+      }
+
+      el.innerHTML = alertas.map(a =>
+        `<div style="display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--border)">
+          <span style="font-size:1.2rem;flex-shrink:0">${a.icon}</span>
+          <div style="font-size:0.8rem;color:var(--text);line-height:1.4">${a.txt}</div>
+        </div>`
+      ).join('');
+    } catch(e) {
+      el.innerHTML = '<div class="empty"><div class="empty-text">Erro ao carregar alertas</div></div>';
     }
   },
 
@@ -788,6 +867,9 @@ const rec = {
 
     // Renderiza lista alfabética imediatamente
     this.buscarAlunos();
+
+    // Recarrega alertas agora que _allAlunos está pronto
+    this.carregarAlertas();
 
     // Inadimplentes via Asaas (alunos ativos com OVERDUE)
     this._carregarStatInad();

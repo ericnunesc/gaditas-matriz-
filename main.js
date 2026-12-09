@@ -1639,8 +1639,13 @@ const auth = {
         setTimeout(() => academia._renderBannerLuto(), 200);
         ui.configurarVisao();
         if (auth.role === 'financeiro') {
-            ui.showTab('tab-financeiro');
-            setTimeout(() => { if (typeof financeiro !== 'undefined') financeiro.init(); }, 500);
+            if (auth.currentUser?.acessoFinanceiro !== false) {
+                ui.showTab('tab-financeiro');
+                setTimeout(() => { if (typeof financeiro !== 'undefined') financeiro.init(); }, 500);
+            } else {
+                // Admin sem acesso financeiro: vai para a tela de alunos
+                ui.showTab('tab-alunos');
+            }
             return;
         }
         ui.showTab('tab-checkin');
@@ -5730,14 +5735,19 @@ const academia = {
         let htmlFin = '';
         snapFin.docs.forEach(doc => {
             const p = doc.data();
+            const temFin = p.acessoFinanceiro !== false;
             htmlFin += `<div class="item-card" style="padding:10px;border-left:4px solid #22c55e;">
                 <div style="display:flex;justify-content:space-between;align-items:center;">
-                    <div>
+                    <div style="flex:1">
                         <span style="background:#22c55e;color:#000;font-size:0.48rem;padding:2px 7px;border-radius:4px;font-weight:800;">ADMINISTRADOR</span>
                         <div style="color:#e2e8f0;font-size:0.82rem;font-weight:700;margin-top:3px;">🏫 ${p.nome.toUpperCase()}</div>
                         <div style="color:#94a3b8;font-size:0.65rem;">📧 ${p.email}</div>
+                        <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+                            <span style="font-size:0.6rem;padding:2px 8px;border-radius:4px;font-weight:700;background:${temFin?'#064e3b':'#1e293b'};color:${temFin?'#10b981':'#64748b'};border:1px solid ${temFin?'#10b981':'#334155'}">💰 Financeiro ${temFin?'ON':'OFF'}</span>
+                            <button onclick="academia._toggleAcessoFinAdmin('${doc.id}',${temFin})" style="font-size:0.6rem;padding:2px 8px;border-radius:4px;font-weight:700;background:#0f172a;border:1px solid #6366f1;color:#818cf8;cursor:pointer;">${temFin?'🔒 Revogar':'✅ Conceder'} Financeiro</button>
+                        </div>
                     </div>
-                    <button onclick="academia.excluirUsuarioFinanceiro('${doc.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:0.8rem;"><i class="fas fa-trash"></i></button>
+                    <button onclick="academia.excluirUsuarioFinanceiro('${doc.id}')" style="background:none;border:none;color:#ef4444;cursor:pointer;font-size:0.8rem;margin-left:8px;"><i class="fas fa-trash"></i></button>
                 </div>
             </div>`;
         });
@@ -5750,17 +5760,61 @@ const academia = {
     },
 
     async criarUsuarioFinanceiro() {
-        const nome  = prompt('Nome do usuário financeiro:');
-        if (!nome?.trim()) return;
-        const email = prompt('E-mail (login):');
-        if (!email?.trim()) return;
-        const senha = prompt('Senha:');
-        if (!senha?.trim()) return;
+        const id = 'modal-criar-admin';
+        let m = document.getElementById(id);
+        if (!m) { m = document.createElement('div'); m.id = id; document.body.appendChild(m); }
+        m.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.85);z-index:10000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+        m.innerHTML = `<div style="background:#1e293b;border-radius:16px;padding:24px;width:100%;max-width:380px;">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:18px;">
+                <span style="font-size:1rem;font-weight:800;color:white;">🏫 Criar Administrador</span>
+                <button onclick="document.getElementById('${id}').remove()" style="background:#334155;border:none;color:white;padding:6px 12px;border-radius:8px;cursor:pointer;font-weight:700;">✕</button>
+            </div>
+            <div style="display:flex;flex-direction:column;gap:12px;">
+                <div>
+                    <label style="font-size:0.65rem;color:#94a3b8;font-weight:700;display:block;margin-bottom:4px;">NOME</label>
+                    <input id="adm-nome" type="text" placeholder="Nome completo" style="width:100%;padding:10px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.82rem;box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.65rem;color:#94a3b8;font-weight:700;display:block;margin-bottom:4px;">E-MAIL (LOGIN)</label>
+                    <input id="adm-email" type="email" placeholder="email@exemplo.com" style="width:100%;padding:10px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.82rem;box-sizing:border-box;">
+                </div>
+                <div>
+                    <label style="font-size:0.65rem;color:#94a3b8;font-weight:700;display:block;margin-bottom:4px;">SENHA</label>
+                    <input id="adm-senha" type="password" placeholder="Senha de acesso" style="width:100%;padding:10px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.82rem;box-sizing:border-box;">
+                </div>
+                <div style="background:#0f172a;border:1px solid #334155;border-radius:10px;padding:14px;">
+                    <div style="font-size:0.65rem;color:#94a3b8;font-weight:700;margin-bottom:10px;">PERMISSÕES</div>
+                    <label style="display:flex;align-items:center;justify-content:space-between;cursor:pointer;">
+                        <span style="font-size:0.78rem;color:#e2e8f0;">💰 Acesso Financeiro</span>
+                        <input id="adm-fin" type="checkbox" checked style="width:18px;height:18px;accent-color:#22c55e;cursor:pointer;">
+                    </label>
+                    <div style="font-size:0.6rem;color:#64748b;margin-top:6px;">Se desmarcado, o administrador só acessa cadastro de alunos, não vê o módulo financeiro.</div>
+                </div>
+            </div>
+            <button onclick="academia._confirmarCriarAdmin()" style="width:100%;margin-top:18px;padding:13px;background:#22c55e;border:none;color:#000;border-radius:10px;font-weight:800;font-size:0.85rem;cursor:pointer;">✅ CRIAR ADMINISTRADOR</button>
+        </div>`;
+    },
+
+    async _confirmarCriarAdmin() {
+        const nome  = document.getElementById('adm-nome')?.value.trim();
+        const email = document.getElementById('adm-email')?.value.trim().toLowerCase();
+        const senha = document.getElementById('adm-senha')?.value.trim();
+        const fin   = document.getElementById('adm-fin')?.checked ?? true;
+        if (!nome)  { alert('Informe o nome.'); return; }
+        if (!email) { alert('Informe o e-mail.'); return; }
+        if (!senha) { alert('Informe a senha.'); return; }
         try {
-            await db.collection('professores').add({ nome: nome.trim(), email: email.trim().toLowerCase(), senha: senha.trim(), role: 'financeiro' });
-            alert(`✅ Usuário financeiro "${nome}" criado!`);
+            await db.collection('professores').add({ nome, email, senha, role: 'financeiro', acessoFinanceiro: fin });
+            document.getElementById('modal-criar-admin')?.remove();
+            alert(`✅ Administrador "${nome}" criado!\n\nAcesso financeiro: ${fin ? 'SIM' : 'NÃO'}`);
             this.renderProfessores();
         } catch(e) { alert('Erro: ' + e.message); }
+    },
+
+    async _toggleAcessoFinAdmin(id, atual) {
+        const novo = !atual;
+        await db.collection('professores').doc(id).update({ acessoFinanceiro: novo });
+        this.renderProfessores();
     },
 
     async excluirUsuarioFinanceiro(id) {
@@ -12388,14 +12442,29 @@ const ui = {
     configurarVisao() {
         const isAdmin = auth.role === 'admin'; const isProf = auth.role === 'professor';
         const isFinanceiro = auth.role === 'financeiro';
+        const temAcessoFin = auth.currentUser?.acessoFinanceiro !== false;
         if (isFinanceiro) {
-            // Oculta toda a nav exceto financeiro
-            document.querySelectorAll('.bottom-nav .nav-item').forEach(b => b.style.display = 'none');
-            const menuFin = document.getElementById('menu-financeiro');
-            if (menuFin) menuFin.style.display = 'flex';
-            // Oculta header de usuário e elementos desnecessários
             const btnCfg = document.getElementById('btn-config-admin');
             if (btnCfg) btnCfg.style.display = 'none';
+            if (temAcessoFin) {
+                // Admin financeiro completo: só mostra menu financeiro
+                document.querySelectorAll('.bottom-nav .nav-item').forEach(b => b.style.display = 'none');
+                const menuFin = document.getElementById('menu-financeiro');
+                if (menuFin) menuFin.style.display = 'flex';
+            } else {
+                // Admin sem acesso financeiro: menu normal de admin, sem botão financeiro
+                document.body.classList.add('role-admin');
+                document.getElementById('menu-alunos').style.display = 'flex';
+                document.getElementById('menu-relatorios').style.display = 'none';
+                const menuFin = document.getElementById('menu-financeiro');
+                if (menuFin) menuFin.style.display = 'none';
+                document.getElementById('area-professor-checkin').classList.remove('hidden');
+                document.getElementById('admin-mural-editor').classList.add('hidden');
+                document.getElementById('admin-prof-section').classList.add('hidden');
+                document.getElementById('list-professores').classList.add('hidden');
+                document.getElementById('title-professores').classList.add('hidden');
+                document.getElementById('admin-tecnica-editor').classList.add('hidden');
+            }
             return;
         }
         document.body.classList.toggle('role-admin', isAdmin);

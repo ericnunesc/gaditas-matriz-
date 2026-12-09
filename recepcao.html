@@ -835,7 +835,7 @@ const rec = {
     // Busca customerId no Firestore
     const doc = await db.collection('alunos').doc(alunoId).get();
     const a = doc.data();
-    const cid = a.asaasCustomerId || a.customerId;
+    const cid = a.asaasId || a.asaasCustomerId || a.customerId;
     if (!cid) {
       qs('fin-aluno-body').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Este aluno não tem cadastro no Asaas</div></div>';
       return;

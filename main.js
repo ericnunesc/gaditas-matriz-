@@ -3483,25 +3483,26 @@ const academia = {
     },
 
     async limparIndicadosJaGraduados() {
-        const snap = await db.collection('alunos').where('indicadoFaixa','==',true).get();
-        const paraLimpar = snap.docs.filter(d => {
-            const a = d.data();
-            // JJ: faixa atual mudou em relação à faixa quando foi indicado
-            const jjGraduou = a.indicadoFaixaAtual && a.faixa && a.faixa !== a.indicadoFaixaAtual;
-            // MT: faixaMT atual mudou
-            const mtGraduou = a.indicadoFaixaAtualMT && a.faixaMT && a.faixaMT !== a.indicadoFaixaAtualMT;
-            // Já foi graduado pelo exame
-            const exameFeito = a.aspiranteGraduacao === false && !a.modalidadesConvocado?.jiujitsu && !a.modalidadesConvocado?.muaythai;
-            // Indicação antiga (campo indicadoFaixaAtual não existia) — inclui para limpeza
-            const dadosAntigos = !a.indicadoFaixaAtual && !a.indicadoFaixaAtualMT;
-            return jjGraduou || mtGraduou || exameFeito || dadosAntigos;
-        });
-        if (!paraLimpar.length) { alert('Nenhum aluno com indicação desatualizada encontrado.'); return; }
-        if (!confirm(`Remover indicação de ${paraLimpar.length} aluno(s) que já foram graduados?`)) return;
+        // O badge "Indicado JJ" vem de aspiranteGraduacao=true ou modalidadesConvocado.jiujitsu=true
+        const snap = await db.collection('alunos').where('aspiranteGraduacao','==',true).get();
+        if (snap.empty) { alert('Nenhum aluno indicado encontrado.'); return; }
+
+        // Filtra quem já foi graduado: tem histórico de graduação com data mais recente que a indicação
+        // ou simplesmente todos que estão indicados mas o exame ainda não aconteceu — deixa o admin decidir
+        const nomes = snap.docs.map(d => d.data().nome).join('\n');
+        if (!confirm(`Remover indicação de ${snap.docs.length} aluno(s)?\n\n${nomes}`)) return;
+
         const batch = db.batch();
-        paraLimpar.forEach(d => batch.update(d.ref, { indicadoFaixa: false, indicadoFaixaData: null, indicadoFaixaAtual: '' }));
+        snap.docs.forEach(d => batch.update(d.ref, {
+            aspiranteGraduacao: false,
+            'modalidadesConvocado.jiujitsu': false,
+            'modalidadesConvocado.muaythai': false,
+            indicadoFaixa: false,
+            indicadoFaixaData: null,
+            indicadoFaixaAtual: '',
+        }));
         await batch.commit();
-        alert(`✅ ${paraLimpar.length} indicação(ões) removida(s)!`);
+        alert(`✅ ${snap.docs.length} indicação(ões) removida(s)!`);
         this.renderAlunos();
     },
 

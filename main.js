@@ -4555,7 +4555,8 @@ const academia = {
                 const db_ = b.data ? new Date(b.data).getTime() : 0;
                 return da - db_;
             });
-            h += `<h4 style="color:#3b82f6; font-size:0.7rem; margin:15px 0 6px 4px; font-weight:800; letter-spacing:0.5px;">${t.toUpperCase()}</h4>`;
+            const qtd = g[t].length;
+            h += `<h4 style="color:#3b82f6; font-size:0.7rem; margin:15px 0 6px 4px; font-weight:800; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">${t.toUpperCase()}<span style="background:#1e3a8a; color:#bfdbfe; font-size:0.65rem; font-weight:800; padding:2px 8px; border-radius:10px; letter-spacing:0;"><i class="fas fa-user-check" style="margin-right:4px;"></i>${qtd} ${qtd === 1 ? 'aluno' : 'alunos'}</span></h4>`;
             h += g[t].map(c => {
                 const al = info[c.alunoId] || {};
                 const cor = ui.getCorFaixa(al.faixa || 'Branca');

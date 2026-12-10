@@ -4547,6 +4547,17 @@ const academia = {
 
         // Ordena turmas pelo horário (nome começa com HH:MM — ordem alfabética = ordem cronológica)
         const turmasOrdenadas = Object.keys(g).sort();
+        // Conta presenças já registradas (aprovadas/QR/chamada) por turma, nas datas dos check-ins + hoje
+        const aprovadosPorTurma = {};
+        await Promise.all(turmasOrdenadas.map(async t => {
+            const datas = [...new Set([hoje, ...g[t].filter(c => c.data).map(c => new Date(c.data).toLocaleDateString('pt-BR'))])];
+            const vals = [];
+            datas.forEach(d => vals.push({ data: d, turma: t }, { data: d, turma: t, tipo: 'Presença Manual (Adm/Prof)' }, { data: d, turma: t, tipo: 'Chamada (Prof/Adm)' }));
+            try {
+                const r = await db.collection('alunos').where('historico', 'array-contains-any', vals.slice(0, 10)).get();
+                aprovadosPorTurma[t] = r.size;
+            } catch (e) { console.warn('contagem aprovados', e); aprovadosPorTurma[t] = 0; }
+        }));
         let h = "";
         for (const t of turmasOrdenadas) {
             // Ordena check-ins dentro da turma: mais antigo primeiro
@@ -4556,7 +4567,7 @@ const academia = {
                 return da - db_;
             });
             const qtd = g[t].length;
-            const aprovadosHoje = Object.values(info).filter(al => (al.historico || []).some(x => x.turma === t && x.data && x.data.startsWith(hoje))).length;
+            const aprovadosHoje = aprovadosPorTurma[t] || 0;
             h += `<h4 style="color:#3b82f6; font-size:0.7rem; margin:15px 0 6px 4px; font-weight:800; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">${t.toUpperCase()}<span style="background:#1e3a8a; color:#bfdbfe; font-size:0.65rem; font-weight:800; padding:2px 8px; border-radius:10px; letter-spacing:0;"><i class="fas fa-user-check" style="margin-right:4px;"></i>${qtd} ${qtd === 1 ? 'pendente' : 'pendentes'}</span><span style="background:#064e3b; color:#a7f3d0; font-size:0.65rem; font-weight:800; padding:2px 8px; border-radius:10px; letter-spacing:0;"><i class="fas fa-check" style="margin-right:4px;"></i>${aprovadosHoje} ${aprovadosHoje === 1 ? 'aprovado' : 'aprovados'}</span></h4>`;
             h += g[t].map(c => {
                 const al = info[c.alunoId] || {};

@@ -4556,7 +4556,8 @@ const academia = {
                 return da - db_;
             });
             const qtd = g[t].length;
-            h += `<h4 style="color:#3b82f6; font-size:0.7rem; margin:15px 0 6px 4px; font-weight:800; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">${t.toUpperCase()}<span style="background:#1e3a8a; color:#bfdbfe; font-size:0.65rem; font-weight:800; padding:2px 8px; border-radius:10px; letter-spacing:0;"><i class="fas fa-user-check" style="margin-right:4px;"></i>${qtd} ${qtd === 1 ? 'aluno' : 'alunos'}</span></h4>`;
+            const aprovadosHoje = Object.values(info).filter(al => (al.historico || []).some(x => x.turma === t && x.data && x.data.startsWith(hoje))).length;
+            h += `<h4 style="color:#3b82f6; font-size:0.7rem; margin:15px 0 6px 4px; font-weight:800; letter-spacing:0.5px; display:flex; align-items:center; gap:8px;">${t.toUpperCase()}<span style="background:#1e3a8a; color:#bfdbfe; font-size:0.65rem; font-weight:800; padding:2px 8px; border-radius:10px; letter-spacing:0;"><i class="fas fa-user-check" style="margin-right:4px;"></i>${qtd} ${qtd === 1 ? 'pendente' : 'pendentes'}</span><span style="background:#064e3b; color:#a7f3d0; font-size:0.65rem; font-weight:800; padding:2px 8px; border-radius:10px; letter-spacing:0;"><i class="fas fa-check" style="margin-right:4px;"></i>${aprovadosHoje} ${aprovadosHoje === 1 ? 'aprovado' : 'aprovados'}</span></h4>`;
             h += g[t].map(c => {
                 const al = info[c.alunoId] || {};
                 const cor = ui.getCorFaixa(al.faixa || 'Branca');

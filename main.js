@@ -9158,6 +9158,14 @@ Ele voltará a ser aluno normal.`)) return;
         }
     },
 
+    // Marca o aluno como trancado no cadastro após concluir a solicitação
+    async _marcarAlunoTrancadoPorSolicitacao(alunoId) {
+        if (!alunoId) return;
+        try {
+            await db.collection('alunos').doc(alunoId).update({ status: 'trancado', trancadoEm: Date.now(), trancadoMotivo: 'solicitacao' });
+        } catch(e) { console.error('[_marcarAlunoTrancadoPorSolicitacao]', e); alert('⚠️ Solicitação concluída, mas não foi possível marcar o aluno como trancado: ' + e.message); }
+    },
+
     async _executarTrancamentoMensal(subscriptionId, solId, nomeAluno, alunoId) {
         if (!confirm(`Cancelar assinatura mensal de ${nomeAluno} e marcar como trancado?`)) return;
         try {
@@ -9165,6 +9173,7 @@ Ele voltará a ser aluno normal.`)) return;
             const d = await r.json();
             if (d.deleted === true || d.id) {
                 await db.collection('trancamentos_solicitacoes').doc(solId).update({ status: 'concluido', concluidoEm: Date.now() });
+                await this._marcarAlunoTrancadoPorSolicitacao(alunoId);
                 document.getElementById('modal-trancamento')?.remove();
                 this._carregarSolicitacoesTrancamento();
                 if (alunoId) this._enviarRelatorioTrancamentoWhatsapp(alunoId, nomeAluno, {});
@@ -9193,6 +9202,7 @@ Ele voltará a ser aluno normal.`)) return;
             // Cancela assinatura
             await fetch(`/api/asaas?endpoint=subscriptions/${encodeURIComponent(subscriptionId)}`, { method: 'DELETE' });
             await db.collection('trancamentos_solicitacoes').doc(solId).update({ status: 'concluido', multaId: dCharge.id, multaValor: valor, concluidoEm: Date.now() });
+            await this._marcarAlunoTrancadoPorSolicitacao(alunoId);
             document.getElementById('modal-trancamento')?.remove();
             this._carregarSolicitacoesTrancamento();
             if (alunoId) this._enviarRelatorioTrancamentoWhatsapp(alunoId, nomeAluno, { multa: valor });
@@ -9202,6 +9212,7 @@ Ele voltará a ser aluno normal.`)) return;
     async _concluirTrancamentoSemAssinatura(solId, alunoId, nomeAluno) {
         if (!confirm('Marcar como trancado (sem assinatura ativa)?')) return;
         await db.collection('trancamentos_solicitacoes').doc(solId).update({ status: 'concluido', concluidoEm: Date.now() });
+        await this._marcarAlunoTrancadoPorSolicitacao(alunoId);
         document.getElementById('modal-trancamento')?.remove();
         this._carregarSolicitacoesTrancamento();
         if (alunoId) this._enviarRelatorioTrancamentoWhatsapp(alunoId, nomeAluno || '', { semAssinatura: true });

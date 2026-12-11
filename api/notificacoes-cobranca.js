@@ -220,7 +220,7 @@ export default async function handler(req, res) {
                         acaoBloqueio = `🔴 SERIA BLOQUEADO (${maiorAtraso} dias)`;
                         if (!isDry) {
                             try {
-                                await db.collection('alunos').doc(doc.id).update({ status: 'trancado' });
+                                await db.collection('alunos').doc(doc.id).update({ status: 'trancado', trancadoEm: Date.now(), trancadoMotivo: 'inadimplencia' });
                             } catch(eBlock) {
                                 console.error(`Erro ao bloquear ${nome}:`, eBlock.message);
                             }

@@ -175,6 +175,7 @@ const i18n = {
         set('adm-txt-manual-btn',          'adm_rel_manual');
         set('adm-txt-vote-btn',            'adm_rel_vote');
         set('adm-txt-rel-enrollments',     'adm_rel_enrollments');
+        set('adm-txt-rel-locks',           'adm_rel_locks');
         set('adm-txt-rel-ranking',         'adm_rel_ranking');
         set('adm-txt-rel-all-months',      'adm_rel_all_months');
         set('adm-txt-rel-select-filter',   'adm_rel_select_filter');
@@ -588,7 +589,7 @@ const i18n = {
             'adm_rel_add_mention': '🏅 + Menção', 'adm_rel_scoreboard': '🏆 Placar',
             'adm_rel_manual': '✏️ Manual', 'adm_rel_vote': '🗳️ Votação',
             'adm_rel_mention_hint': 'Clique em <b style="color:#e2e8f0;">+ Menção</b> para nominar alunos ao longo do ano.',
-            'adm_rel_enrollments': 'Matrículas', 'adm_rel_ranking': 'Ranking de Presenças',
+            'adm_rel_enrollments': 'Matrículas', 'adm_rel_locks': 'Trancamentos', 'adm_rel_ranking': 'Ranking de Presenças',
             'adm_rel_all_months': '📅 Todos os meses', 'adm_rel_select_filter': 'Selecione um filtro acima.',
             // Loja
             'adm_store_title': 'LOJA', 'adm_my_orders_btn': 'MEUS PEDIDOS',
@@ -976,7 +977,7 @@ const i18n = {
             'adm_rel_add_mention': '🏅 + Mention', 'adm_rel_scoreboard': '🏆 Scoreboard',
             'adm_rel_manual': '✏️ Manual', 'adm_rel_vote': '🗳️ Vote',
             'adm_rel_mention_hint': 'Click <b style="color:#e2e8f0;">+ Mention</b> to nominate students throughout the year.',
-            'adm_rel_enrollments': 'Enrollments', 'adm_rel_ranking': 'Attendance Ranking',
+            'adm_rel_enrollments': 'Enrollments', 'adm_rel_locks': 'Enrollment Freezes', 'adm_rel_ranking': 'Attendance Ranking',
             'adm_rel_all_months': '📅 All months', 'adm_rel_select_filter': 'Select a filter above.',
             // Store
             'adm_store_title': 'STORE', 'adm_my_orders_btn': 'MY ORDERS',
@@ -1364,7 +1365,7 @@ const i18n = {
             'adm_rel_add_mention': '🏅 + Mención', 'adm_rel_scoreboard': '🏆 Marcador',
             'adm_rel_manual': '✏️ Manual', 'adm_rel_vote': '🗳️ Votación',
             'adm_rel_mention_hint': 'Haz clic en <b style="color:#e2e8f0;">+ Mención</b> para nominar alumnos durante el año.',
-            'adm_rel_enrollments': 'Matrículas', 'adm_rel_ranking': 'Ranking de Asistencia',
+            'adm_rel_enrollments': 'Matrículas', 'adm_rel_locks': 'Congelamientos', 'adm_rel_ranking': 'Ranking de Asistencia',
             'adm_rel_all_months': '📅 Todos los meses', 'adm_rel_select_filter': 'Selecciona un filtro arriba.',
             // Tienda
             'adm_store_title': 'TIENDA', 'adm_my_orders_btn': 'MIS PEDIDOS',
@@ -2965,6 +2966,114 @@ const academia = {
         } catch(e) {
             container.innerHTML = `<div style="color:#ef4444;font-size:0.65rem;padding:10px;">❌ Erro: ${e.message||e}</div>`;
             console.error('[renderRelatMatriculas]', e);
+        } finally {
+            container._carregando = false;
+        }
+    },
+
+    // ── RELATÓRIO DE TRANCAMENTOS POR MÊS ────────────────────
+    // Fontes: solicitações de trancamento concluídas (concluidoEm) e
+    // alunos trancados pelo admin/bloqueio automático (trancadoEm).
+    // Um mesmo aluno conta só uma vez por mês.
+    async renderRelatTrancamentos() {
+        const container = document.getElementById('resultado-relat-trancamentos');
+        if (!container) return;
+        if (container._carregando) return;
+        container._carregando = true;
+        container.innerHTML = '<div style="text-align:center;padding:16px;color:#64748b;font-size:0.7rem;"><i class="fas fa-spinner fa-spin"></i> ' + i18n.t('loading') + '</div>';
+        try {
+            const [alSnap, solSnap] = await Promise.all([
+                db.collection('alunos').get(),
+                db.collection('trancamentos_solicitacoes').where('status', '==', 'concluido').get()
+            ]);
+            const agora = new Date();
+            const chaveDe = dt => `${dt.getFullYear()}-${String(dt.getMonth()+1).padStart(2,'0')}`;
+            const paraData = v => {
+                if (!v) return null;
+                const dt = v.toDate ? v.toDate() : new Date(v);
+                return isNaN(dt) ? null : dt;
+            };
+            const esc = t => String(t || '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+            const nomes = {};
+            alSnap.forEach(doc => { nomes[doc.id] = doc.data().nome || ''; });
+
+            const porMes = {};   // 'YYYY-MM' → { idAluno → { nome, dt, motivo } }
+            const registrar = (idAluno, nome, dt, motivo) => {
+                const chave = chaveDe(dt);
+                porMes[chave] = porMes[chave] || {};
+                if (!porMes[chave][idAluno]) porMes[chave][idAluno] = { nome, dt, motivo };
+            };
+
+            solSnap.forEach(doc => {
+                const s = doc.data();
+                const dt = paraData(s.concluidoEm);
+                if (!dt) return;
+                const idAluno = s.alunoId || s.alunoEmail || doc.id;
+                registrar(idAluno, s.alunoNome || nomes[s.alunoId] || '', dt, 'solicitacao');
+            });
+
+            const solicitantes = new Set(solSnap.docs.map(d => d.data().alunoId).filter(Boolean));
+            let semData = 0;
+            alSnap.forEach(doc => {
+                const a = doc.data();
+                const dt = paraData(a.trancadoEm);
+                if (dt) registrar(doc.id, a.nome || '', dt, a.trancadoMotivo || 'manual');
+                else if (a.status === 'trancado' && !solicitantes.has(doc.id)) semData++;
+            });
+
+            const meses = [];
+            for (let i = 11; i >= 0; i--) {
+                const d = new Date(agora.getFullYear(), agora.getMonth() - i, 1);
+                const chave = chaveDe(d);
+                const label = d.toLocaleString('pt-BR', { month: 'short', year: '2-digit' }).replace('.','').toUpperCase();
+                meses.push({ chave, label, count: Object.keys(porMes[chave] || {}).length });
+            }
+            const maxCount = Math.max(...meses.map(m => m.count), 1);
+
+            const chaveAtual = chaveDe(agora);
+            const doMes = Object.values(porMes[chaveAtual] || {}).sort((a, b) => b.dt - a.dt);
+            const motivoLabel = { solicitacao: 'pedido do aluno', manual: 'pelo admin', inadimplencia: 'inadimplência' };
+            const nomeMes = agora.toLocaleString('pt-BR', { month: 'long' });
+
+            container.innerHTML = `
+            <div style="background:#2a1a0c;border:1px solid #f59e0b33;border-radius:12px;padding:14px;margin-bottom:12px;display:flex;align-items:center;gap:14px;">
+                <div style="text-align:center;">
+                    <div style="font-size:2rem;font-weight:900;color:#f59e0b;line-height:1;">${doMes.length}</div>
+                    <div style="font-size:0.6rem;color:#64748b;font-weight:700;margin-top:2px;">ESTE MÊS</div>
+                </div>
+                <div style="width:1px;height:40px;background:#1e293b;"></div>
+                <div style="font-size:0.72rem;color:#94a3b8;">
+                    Alunos que trancaram a matrícula em ${nomeMes}.
+                </div>
+            </div>
+            ${doMes.length ? `
+            <div style="display:flex;flex-direction:column;gap:4px;margin-bottom:14px;">
+                ${doMes.map(t => `
+                <div style="display:flex;justify-content:space-between;gap:8px;background:#0f172a;border:1px solid #1e293b;border-radius:8px;padding:6px 10px;font-size:0.65rem;">
+                    <span style="color:#e2e8f0;font-weight:700;">${esc((t.nome || '—').toUpperCase())}</span>
+                    <span style="color:#64748b;white-space:nowrap;">${t.dt.toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})} · ${motivoLabel[t.motivo] || esc(t.motivo)}</span>
+                </div>`).join('')}
+            </div>` : ''}
+            <div style="font-size:0.65rem;font-weight:800;color:#64748b;letter-spacing:.5px;margin-bottom:8px;">TRANCAMENTOS POR MÊS (ÚLTIMOS 12 MESES)</div>
+            <div style="display:flex;flex-direction:column;gap:6px;">
+                ${meses.map(m => `
+                <div style="display:flex;align-items:center;gap:8px;">
+                    <div style="font-size:0.62rem;font-weight:700;color:#94a3b8;width:42px;text-align:right;">${m.label}</div>
+                    <div style="flex:1;background:#1e293b;border-radius:4px;height:18px;overflow:hidden;">
+                        <div style="width:${m.count ? Math.max(4, Math.round(m.count/maxCount*100)) : 0}%;height:100%;background:${m.count ? '#f59e0b' : '#1e293b'};border-radius:4px;transition:width .3s;"></div>
+                    </div>
+                    <div style="font-size:0.72rem;font-weight:800;color:${m.count ? '#f59e0b' : '#334155'};width:22px;text-align:right;">${m.count}</div>
+                </div>`).join('')}
+            </div>
+            ${semData ? `<div style="margin-top:10px;font-size:0.6rem;color:#64748b;">ℹ️ ${semData} aluno(s) trancado(s) antes deste relatório não têm data registrada e não entram na contagem por mês.</div>` : ''}
+            <button onclick="academia.renderRelatTrancamentos()"
+                style="margin-top:14px;width:100%;background:#0f172a;border:1px solid #334155;color:#64748b;padding:7px;border-radius:8px;font-size:0.62rem;font-weight:700;cursor:pointer;">
+                <i class="fas fa-sync-alt"></i> Atualizar
+            </button>`;
+        } catch(e) {
+            container.innerHTML = `<div style="color:#ef4444;font-size:0.65rem;padding:10px;">❌ Erro: ${e.message||e}</div>`;
+            console.error('[renderRelatTrancamentos]', e);
         } finally {
             container._carregando = false;
         }
@@ -8909,7 +9018,7 @@ Ele voltará a ser aluno normal.`)) return;
     // ── TRANCAR / ATIVAR MATRÍCULA ────────────────────────────
     async trancarAluno(id, nome) {
         if (!confirm(`Trancar matrícula de ${nome}?\n\nO aluno ficará impedido de fazer check-in.`)) return;
-        await db.collection('alunos').doc(id).update({ status: 'trancado' });
+        await db.collection('alunos').doc(id).update({ status: 'trancado', trancadoEm: Date.now(), trancadoMotivo: 'manual' });
         alert(`🔒 Matrícula de ${nome} trancada.`);
         this.renderAlunos();
     },
@@ -9049,6 +9158,14 @@ Ele voltará a ser aluno normal.`)) return;
         }
     },
 
+    // Marca o aluno como trancado no cadastro após concluir a solicitação
+    async _marcarAlunoTrancadoPorSolicitacao(alunoId) {
+        if (!alunoId) return;
+        try {
+            await db.collection('alunos').doc(alunoId).update({ status: 'trancado', trancadoEm: Date.now(), trancadoMotivo: 'solicitacao' });
+        } catch(e) { console.error('[_marcarAlunoTrancadoPorSolicitacao]', e); alert('⚠️ Solicitação concluída, mas não foi possível marcar o aluno como trancado: ' + e.message); }
+    },
+
     async _executarTrancamentoMensal(subscriptionId, solId, nomeAluno, alunoId) {
         if (!confirm(`Cancelar assinatura mensal de ${nomeAluno} e marcar como trancado?`)) return;
         try {
@@ -9056,6 +9173,7 @@ Ele voltará a ser aluno normal.`)) return;
             const d = await r.json();
             if (d.deleted === true || d.id) {
                 await db.collection('trancamentos_solicitacoes').doc(solId).update({ status: 'concluido', concluidoEm: Date.now() });
+                await this._marcarAlunoTrancadoPorSolicitacao(alunoId);
                 document.getElementById('modal-trancamento')?.remove();
                 this._carregarSolicitacoesTrancamento();
                 if (alunoId) this._enviarRelatorioTrancamentoWhatsapp(alunoId, nomeAluno, {});
@@ -9084,6 +9202,7 @@ Ele voltará a ser aluno normal.`)) return;
             // Cancela assinatura
             await fetch(`/api/asaas?endpoint=subscriptions/${encodeURIComponent(subscriptionId)}`, { method: 'DELETE' });
             await db.collection('trancamentos_solicitacoes').doc(solId).update({ status: 'concluido', multaId: dCharge.id, multaValor: valor, concluidoEm: Date.now() });
+            await this._marcarAlunoTrancadoPorSolicitacao(alunoId);
             document.getElementById('modal-trancamento')?.remove();
             this._carregarSolicitacoesTrancamento();
             if (alunoId) this._enviarRelatorioTrancamentoWhatsapp(alunoId, nomeAluno, { multa: valor });
@@ -9093,6 +9212,7 @@ Ele voltará a ser aluno normal.`)) return;
     async _concluirTrancamentoSemAssinatura(solId, alunoId, nomeAluno) {
         if (!confirm('Marcar como trancado (sem assinatura ativa)?')) return;
         await db.collection('trancamentos_solicitacoes').doc(solId).update({ status: 'concluido', concluidoEm: Date.now() });
+        await this._marcarAlunoTrancadoPorSolicitacao(alunoId);
         document.getElementById('modal-trancamento')?.remove();
         this._carregarSolicitacoesTrancamento();
         if (alunoId) this._enviarRelatorioTrancamentoWhatsapp(alunoId, nomeAluno || '', { semAssinatura: true });

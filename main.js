@@ -24541,9 +24541,14 @@ const substituicaoProf = {
         const s = snap.data();
         this._editLista = [...(s.lista || [])];
 
-        // Carrega professores disponíveis
-        const profSnap = await db.collection('professores').get();
-        const todosProfs = profSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.nome);
+        // Carrega professores disponíveis (mesma lógica da nova substituição)
+        const [profSnap, promovidosSnap] = await Promise.all([
+            db.collection('professores').get(),
+            db.collection('alunos').where('role','==','professor').get()
+        ]);
+        const todosProfs = [];
+        profSnap.docs.forEach(d => { const p = d.data(); if (p.role !== 'financeiro' && p.nome) todosProfs.push({ id: d.id, nome: p.nome }); });
+        promovidosSnap.docs.forEach(d => { const p = d.data(); if (p.nome) todosProfs.push({ id: d.id, nome: p.nome }); });
 
         const renderLista = () => {
             const el = document.getElementById('edit-sub-lista');

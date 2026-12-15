@@ -24236,7 +24236,11 @@ const substituicaoProf = {
                     const ponto = cobHoje.pontoValidado ? ' <span style="color:#10b981">✓ ponto</span>' : '';
                     statusHojeHtml = `<div style="background:#0d2a1a;border:1px solid #10b981;border-radius:6px;padding:5px 8px;font-size:0.6rem;color:#10b981;margin-bottom:6px;">✅ Hoje: <strong>${cobHoje.profNome}</strong>${ponto}</div>`;
                 } else if (convHoje?.status === 'aguardando') {
-                    statusHojeHtml = `<div style="background:#1c1000;border:1px solid #f59e0b;border-radius:6px;padding:5px 8px;font-size:0.6rem;color:#f59e0b;margin-bottom:6px;">⏳ Hoje: aguardando resposta do ${(s.lista||[])[convHoje.indexAtual||0]?.profNome||'—'}</div>`;
+                    const profDaVez = (s.lista||[])[convHoje.indexAtual||0]?.profNome||'—';
+                    statusHojeHtml = `<div style="background:#1c1000;border:1px solid #f59e0b;border-radius:6px;padding:5px 8px;font-size:0.6rem;color:#f59e0b;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+                        <span>⏳ Hoje: aguardando ${profDaVez}</span>
+                        <button onclick="substituicaoProf._renotificarAtual('${doc.id}')" style="background:#78350f;border:1px solid #f59e0b;color:#fcd34d;padding:2px 8px;border-radius:5px;font-size:0.55rem;font-weight:800;cursor:pointer;white-space:nowrap;">📲 Notificar</button>
+                    </div>`;
                 } else if (convHoje?.status === 'esgotado') {
                     statusHojeHtml = `<div style="background:#1e0a0a;border:1px solid #f43f5e;border-radius:6px;padding:5px 8px;font-size:0.6rem;color:#f43f5e;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
                         <span>❌ Hoje: todos rejeitaram</span>
@@ -24439,6 +24443,21 @@ const substituicaoProf = {
             token = (snapP.exists ? snapP.data().fcmToken : null) || (snapA.exists ? snapA.data().fcmToken : null);
         } catch(_) {}
         auth._enviarPush(token, '🔄 Convite de Substituição', `${turma} · ${dataDaAula}`);
+    },
+
+    // ── Admin: renotificar o professor atual da vez ────────
+    async _renotificarAtual(subId) {
+        const hoje = new Date().toISOString().split('T')[0];
+        const snap = await db.collection('substituicoes').doc(subId).get();
+        if (!snap.exists) return;
+        const s = snap.data();
+        const convHoje = (s.convitesDiarios || {})[hoje];
+        if (!convHoje || convHoje.status !== 'aguardando') { alert('Nenhum convite ativo hoje.'); return; }
+        const prof = (s.lista || [])[convHoje.indexAtual || 0];
+        if (!prof) { alert('Professor não encontrado.'); return; }
+        if (!confirm(`Reenviar notificação para ${prof.profNome}?`)) return;
+        await this._notificarProximo(subId, s.lista, convHoje.indexAtual || 0, s.turmaLabel, hoje);
+        alert(`✅ Notificação reenviada para ${prof.profNome}!`);
     },
 
     // ── Admin: re-enviar convites do dia (abre modal para editar lista) ─

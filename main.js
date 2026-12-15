@@ -24215,9 +24215,14 @@ const substituicaoProf = {
             docs.forEach(doc => {
                 const s = doc.data();
                 if (s.status === 'cancelado') {
-                    html += `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:10px;margin-bottom:8px;opacity:0.5;">
-                        <div style="font-size:0.65rem;font-weight:800;color:#e2e8f0;">${s.turmaLabel}</div>
-                        <div style="font-size:0.55rem;color:#f43f5e;">❌ Cancelado · ${s.dataInicio||''} → ${s.dataFim||''}</div>
+                    html += `<div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:10px;margin-bottom:8px;opacity:0.6;">
+                        <div style="display:flex;justify-content:space-between;align-items:center;">
+                            <div>
+                                <div style="font-size:0.65rem;font-weight:800;color:#e2e8f0;">${s.turmaLabel}</div>
+                                <div style="font-size:0.55rem;color:#f43f5e;">❌ Cancelado · ${s.dataInicio||''} → ${s.dataFim||''}</div>
+                            </div>
+                            <button onclick="substituicaoProf._excluirSubstituicao('${doc.id}')" style="background:#1e0a0a;border:1px solid #f43f5e;color:#f43f5e;padding:4px 8px;border-radius:6px;font-size:0.6rem;font-weight:700;cursor:pointer;white-space:nowrap;">🗑️ Excluir</button>
+                        </div>
                     </div>`;
                     return;
                 }
@@ -24251,7 +24256,10 @@ const substituicaoProf = {
                     </div>
                     ${statusHojeHtml}
                     <div style="font-size:0.58rem;color:#475569;margin-bottom:8px;">Lista: ${listaHtml || '—'}</div>
-                    <button onclick="substituicaoProf.cancelar('${doc.id}')" style="width:100%;padding:5px;background:#1e0a0a;border:1px solid #f43f5e;color:#f43f5e;border-radius:7px;font-size:0.6rem;font-weight:700;cursor:pointer;">❌ Cancelar Substituição</button>
+                    <div style="display:flex;gap:6px;">
+                        <button onclick="substituicaoProf._editarSubstituicao('${doc.id}')" style="flex:1;padding:5px;background:#0f172a;border:1px solid #6366f1;color:#818cf8;border-radius:7px;font-size:0.6rem;font-weight:700;cursor:pointer;">✏️ Editar</button>
+                        <button onclick="substituicaoProf.cancelar('${doc.id}')" style="flex:1;padding:5px;background:#1e0a0a;border:1px solid #f43f5e;color:#f43f5e;border-radius:7px;font-size:0.6rem;font-weight:700;cursor:pointer;">❌ Cancelar</button>
+                    </div>
                 </div>`;
             });
             corpo.innerHTML = html;
@@ -24516,6 +24524,92 @@ const substituicaoProf = {
     async cancelar(subId) {
         if (!confirm('Cancelar esta substituição?')) return;
         await db.collection('substituicoes').doc(subId).update({ status: 'cancelado' });
+        await this._carregarLista();
+    },
+
+    // ── Admin: excluir substituição cancelada ──────────────
+    async _excluirSubstituicao(subId) {
+        if (!confirm('Excluir permanentemente esta substituição cancelada?')) return;
+        await db.collection('substituicoes').doc(subId).delete();
+        await this._carregarLista();
+    },
+
+    // ── Admin: editar substituição ativa ──────────────────
+    async _editarSubstituicao(subId) {
+        const snap = await db.collection('substituicoes').doc(subId).get();
+        if (!snap.exists) return;
+        const s = snap.data();
+        this._editLista = [...(s.lista || [])];
+
+        // Carrega professores disponíveis
+        const profSnap = await db.collection('professores').get();
+        const todosProfs = profSnap.docs.map(d => ({ id: d.id, ...d.data() })).filter(p => p.nome);
+
+        const renderLista = () => {
+            const el = document.getElementById('edit-sub-lista');
+            if (!el) return;
+            el.innerHTML = this._editLista.map((p, i) => `
+                <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1e293b;">
+                    <span style="font-size:0.65rem;color:#94a3b8;min-width:18px;">${i+1}º</span>
+                    <span style="flex:1;font-size:0.7rem;color:#e2e8f0;">${p.profNome}</span>
+                    <button onclick="substituicaoProf._editLista.splice(${i},1);(${renderLista.toString()})()" style="background:none;border:none;color:#f43f5e;cursor:pointer;font-size:0.75rem;padding:0 4px;">✕</button>
+                </div>`).join('');
+        };
+
+        document.getElementById('modal-editar-sub')?.remove();
+        const m = document.createElement('div');
+        m.id = 'modal-editar-sub';
+        m.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.88);z-index:10030;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+        const optsProfs = todosProfs.sort((a,b)=>a.nome.localeCompare(b.nome)).map(p => `<option value="${p.id}|${p.nome.replace(/"/g,'')}">${p.nome}</option>`).join('');
+        m.innerHTML = `
+            <div style="background:#1e293b;border-radius:16px;padding:20px;width:100%;max-width:380px;max-height:85vh;overflow-y:auto;">
+                <div style="font-size:0.85rem;font-weight:800;color:#818cf8;margin-bottom:4px;">✏️ Editar Substituição</div>
+                <div style="font-size:0.65rem;color:#64748b;margin-bottom:14px;">${s.turmaLabel}</div>
+                <div style="display:flex;gap:8px;margin-bottom:12px;">
+                    <div style="flex:1;">
+                        <div style="font-size:0.55rem;color:#64748b;margin-bottom:4px;">DATA INÍCIO</div>
+                        <input id="edit-sub-inicio" type="date" value="${s.dataInicio}" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.75rem;box-sizing:border-box;">
+                    </div>
+                    <div style="flex:1;">
+                        <div style="font-size:0.55rem;color:#64748b;margin-bottom:4px;">DATA FIM</div>
+                        <input id="edit-sub-fim" type="date" value="${s.dataFim}" style="width:100%;padding:8px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.75rem;box-sizing:border-box;">
+                    </div>
+                </div>
+                <div style="font-size:0.55rem;color:#64748b;margin-bottom:6px;">LISTA DE SUBSTITUTOS (ordem de prioridade)</div>
+                <div id="edit-sub-lista" style="margin-bottom:10px;"></div>
+                <div style="display:flex;gap:6px;margin-bottom:14px;">
+                    <select id="edit-sub-sel-prof" style="flex:1;padding:7px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.7rem;">${optsProfs}</select>
+                    <button onclick="(() => { const sel=document.getElementById('edit-sub-sel-prof'); const [id,nome]=sel.value.split('|'); if(substituicaoProf._editLista.find(p=>p.profId===id)){alert('Já está na lista');return;} substituicaoProf._editLista.push({profId:id,profNome:nome}); document.getElementById('edit-sub-lista').innerHTML=substituicaoProf._editLista.map((p,i)=>'<div style=\"display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1e293b;\"><span style=\"font-size:0.65rem;color:#94a3b8;min-width:18px;\">'+(i+1)+'º</span><span style=\"flex:1;font-size:0.7rem;color:#e2e8f0;\">'+p.profNome+'</span><button onclick=\"substituicaoProf._editLista.splice('+i+',1);substituicaoProf._renderEditLista()\" style=\"background:none;border:none;color:#f43f5e;cursor:pointer;font-size:0.75rem;padding:0 4px;\">✕</button></div>').join(''); })()" style="padding:7px 12px;background:#4f46e5;border:none;color:white;border-radius:8px;font-size:0.7rem;font-weight:700;cursor:pointer;">+ Add</button>
+                </div>
+                <div style="display:flex;gap:8px;">
+                    <button onclick="substituicaoProf._salvarEdicaoSub('${subId}')" style="flex:2;padding:11px;background:#4f46e5;border:none;color:white;border-radius:10px;font-weight:800;cursor:pointer;font-size:0.75rem;">💾 Salvar</button>
+                    <button onclick="document.getElementById('modal-editar-sub').remove()" style="flex:1;padding:11px;background:#334155;border:none;color:white;border-radius:10px;font-weight:700;cursor:pointer;font-size:0.75rem;">Cancelar</button>
+                </div>
+            </div>`;
+        document.body.appendChild(m);
+        this._renderEditLista();
+    },
+
+    _renderEditLista() {
+        const el = document.getElementById('edit-sub-lista');
+        if (!el) return;
+        el.innerHTML = (this._editLista || []).map((p, i) => `
+            <div style="display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1e293b;">
+                <span style="font-size:0.65rem;color:#94a3b8;min-width:18px;">${i+1}º</span>
+                <span style="flex:1;font-size:0.7rem;color:#e2e8f0;">${p.profNome}</span>
+                <button onclick="substituicaoProf._editLista.splice(${i},1);substituicaoProf._renderEditLista()" style="background:none;border:none;color:#f43f5e;cursor:pointer;font-size:0.75rem;padding:0 4px;">✕</button>
+            </div>`).join('');
+    },
+
+    async _salvarEdicaoSub(subId) {
+        const inicio = document.getElementById('edit-sub-inicio')?.value;
+        const fim = document.getElementById('edit-sub-fim')?.value;
+        if (!inicio || !fim) return alert('Informe as datas.');
+        if (fim < inicio) return alert('Data fim não pode ser antes do início.');
+        if (!this._editLista.length) return alert('Adicione ao menos um substituto.');
+        await db.collection('substituicoes').doc(subId).update({ lista: this._editLista, dataInicio: inicio, dataFim: fim });
+        document.getElementById('modal-editar-sub')?.remove();
+        alert('✅ Substituição atualizada!');
         await this._carregarLista();
     },
 

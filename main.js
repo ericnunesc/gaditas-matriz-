@@ -24275,11 +24275,11 @@ const substituicaoProf = {
             db.collection('alunos').where('role','==','professor').get()
         ]);
         const profs = [];
-        snapProfs.docs.forEach(d => { if (d.data().role !== 'financeiro') profs.push({ id: d.id, nome: d.data().nome }); });
-        snapPromovidos.docs.forEach(d => profs.push({ id: d.id, nome: d.data().nome }));
+        snapProfs.docs.forEach(d => { const p = d.data(); if (p.role !== 'financeiro') profs.push({ id: d.id, nome: p.nome, faixa: p.faixa || '' }); });
+        snapPromovidos.docs.forEach(d => { const p = d.data(); profs.push({ id: d.id, nome: p.nome, faixa: p.faixa || '' }); });
         profs.sort((a,b) => a.nome.localeCompare(b.nome));
         const hoje = new Date().toISOString().split('T')[0];
-        const opcoes = profs.map(p => `<option value="${p.id}|${p.nome.replace(/"/g,'')}">${p.nome}</option>`).join('');
+        const opcoes = '<option value="">— Adicionar professor —</option>' + profs.map(p => `<option value="${p.id}|${p.nome.replace(/"/g,'')}">${p.nome}${p.faixa ? ' · ' + p.faixa : ''}</option>`).join('');
 
         const modal = document.createElement('div');
         modal.id = 'modal-nova-sub';
@@ -24547,8 +24547,8 @@ const substituicaoProf = {
             db.collection('alunos').where('role','==','professor').get()
         ]);
         const todosProfs = [];
-        profSnap.docs.forEach(d => { const p = d.data(); if (p.role !== 'financeiro' && p.nome) todosProfs.push({ id: d.id, nome: p.nome }); });
-        promovidosSnap.docs.forEach(d => { const p = d.data(); if (p.nome) todosProfs.push({ id: d.id, nome: p.nome }); });
+        profSnap.docs.forEach(d => { const p = d.data(); if (p.role !== 'financeiro' && p.nome) todosProfs.push({ id: d.id, nome: p.nome, faixa: p.faixa || '' }); });
+        promovidosSnap.docs.forEach(d => { const p = d.data(); if (p.nome) todosProfs.push({ id: d.id, nome: p.nome, faixa: p.faixa || '' }); });
 
         const renderLista = () => {
             const el = document.getElementById('edit-sub-lista');
@@ -24565,7 +24565,7 @@ const substituicaoProf = {
         const m = document.createElement('div');
         m.id = 'modal-editar-sub';
         m.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.88);z-index:10030;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
-        const optsProfs = todosProfs.sort((a,b)=>a.nome.localeCompare(b.nome)).map(p => `<option value="${p.id}|${p.nome.replace(/"/g,'')}">${p.nome}</option>`).join('');
+        const optsProfs = todosProfs.sort((a,b)=>a.nome.localeCompare(b.nome)).map(p => `<option value="${p.id}|${p.nome.replace(/"/g,'')}">${p.nome}${p.faixa ? ' · ' + p.faixa : ''}</option>`).join('');
         m.innerHTML = `
             <div style="background:#1e293b;border-radius:16px;padding:20px;width:100%;max-width:380px;max-height:85vh;overflow-y:auto;">
                 <div style="font-size:0.85rem;font-weight:800;color:#818cf8;margin-bottom:4px;">✏️ Editar Substituição</div>

@@ -24579,7 +24579,7 @@ const substituicaoProf = {
                 <div id="edit-sub-lista" style="margin-bottom:10px;"></div>
                 <div style="display:flex;gap:6px;margin-bottom:14px;">
                     <select id="edit-sub-sel-prof" style="flex:1;padding:7px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.7rem;">${optsProfs}</select>
-                    <button onclick="(() => { const sel=document.getElementById('edit-sub-sel-prof'); const [id,nome]=sel.value.split('|'); if(substituicaoProf._editLista.find(p=>p.profId===id)){alert('Já está na lista');return;} substituicaoProf._editLista.push({profId:id,profNome:nome}); document.getElementById('edit-sub-lista').innerHTML=substituicaoProf._editLista.map((p,i)=>'<div style=\"display:flex;align-items:center;gap:8px;padding:5px 0;border-bottom:1px solid #1e293b;\"><span style=\"font-size:0.65rem;color:#94a3b8;min-width:18px;\">'+(i+1)+'º</span><span style=\"flex:1;font-size:0.7rem;color:#e2e8f0;\">'+p.profNome+'</span><button onclick=\"substituicaoProf._editLista.splice('+i+',1);substituicaoProf._renderEditLista()\" style=\"background:none;border:none;color:#f43f5e;cursor:pointer;font-size:0.75rem;padding:0 4px;\">✕</button></div>').join(''); })()" style="padding:7px 12px;background:#4f46e5;border:none;color:white;border-radius:8px;font-size:0.7rem;font-weight:700;cursor:pointer;">+ Add</button>
+                    <button onclick="substituicaoProf._addProfEditar()" style="padding:7px 12px;background:#4f46e5;border:none;color:white;border-radius:8px;font-size:0.7rem;font-weight:700;cursor:pointer;">+ Add</button>
                 </div>
                 <div style="display:flex;gap:8px;">
                     <button onclick="substituicaoProf._salvarEdicaoSub('${subId}')" style="flex:2;padding:11px;background:#4f46e5;border:none;color:white;border-radius:10px;font-weight:800;cursor:pointer;font-size:0.75rem;">💾 Salvar</button>
@@ -24587,6 +24587,15 @@ const substituicaoProf = {
                 </div>
             </div>`;
         document.body.appendChild(m);
+        this._renderEditLista();
+    },
+
+    _addProfEditar() {
+        const sel = document.getElementById('edit-sub-sel-prof');
+        if (!sel) return;
+        const [id, nome] = sel.value.split('|');
+        if (this._editLista.find(p => p.profId === id)) { alert('Já está na lista'); return; }
+        this._editLista.push({ profId: id, profNome: nome });
         this._renderEditLista();
     },
 

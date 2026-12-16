@@ -2096,27 +2096,22 @@ const auth = {
     },
 
     async _aprovarFoto(uid) {
-        const pendSnap = await db.collection('fotosPendentes').doc(uid).get();
-        const pend = pendSnap.data();
-        if (!pend?.url) return;
-        const colecao = pend.colecao || 'alunos';
-        // Copia foto para o caminho definitivo
-        // Renomeia de _pendente para definitivo dentro do mesmo bucket
-        const refFinal = firebase.storage().ref().child(`fotos_perfil/${uid}.jpg`);
-        const blob = await (await fetch(pend.url)).blob();
-        const upload = await refFinal.put(blob, { contentType: 'image/jpeg' });
-        const urlFinal = await upload.ref.getDownloadURL();
-        // Remove arquivo pendente
-        try { await firebase.storage().ref().child(`fotos_perfil/${uid}_pendente.jpg`).delete(); } catch(_) {}
-        // Salva no documento do usuário
-        await db.collection(colecao).doc(uid).set({
-            fotoPerfil: urlFinal,
-            fotoValidada: true
-        }, { merge: true });
-        // Remove da fila de pendentes
-        await db.collection('fotosPendentes').doc(uid).delete();
-        document.getElementById('modal-aprova-fotos')?.remove();
-        this.abrirAprovacaoFotos().catch(() => alert('✅ Foto aprovada!'));
+        try {
+            const pendSnap = await db.collection('fotosPendentes').doc(uid).get();
+            const pend = pendSnap.data();
+            if (!pend?.url) { alert('Foto não encontrada.'); return; }
+            const colecao = pend.colecao || 'alunos';
+            // Usa a URL pendente diretamente como fotoPerfil (sem copiar)
+            await db.collection(colecao).doc(uid).set({
+                fotoPerfil: pend.url,
+                fotoValidada: true
+            }, { merge: true });
+            await db.collection('fotosPendentes').doc(uid).delete();
+            document.getElementById('modal-aprova-fotos')?.remove();
+            this.abrirAprovacaoFotos().catch(() => alert('✅ Foto aprovada!'));
+        } catch(e) {
+            alert('Erro ao aprovar: ' + e.message);
+        }
     },
 
     async _rejeitarFoto(uid) {

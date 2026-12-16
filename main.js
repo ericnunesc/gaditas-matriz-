@@ -1658,8 +1658,12 @@ const auth = {
         }
         ui.showTab('tab-checkin');
         ui.renderCardContrato();
-        // Exibe popup de contrato para aluno que ainda não assinou
-        if ((this.role === 'aluno' || this.role === 'professor') && !this.currentUser?.contrato?.assinaturaImg) {
+        // Exibe popup de foto obrigatória para aluno/professor sem foto
+        if ((this.role === 'aluno' || this.role === 'professor') && !this.currentUser?.fotoPerfil) {
+            setTimeout(() => auth._pedirFotoObrigatoria(), 500);
+        }
+        // Exibe popup de contrato para aluno que ainda não assinou (só depois da foto)
+        if ((this.role === 'aluno' || this.role === 'professor') && !this.currentUser?.contrato?.assinaturaImg && this.currentUser?.fotoPerfil) {
             setTimeout(() => { if (typeof contrato !== 'undefined') contrato.abrir(); }, 800);
         }
         academia.carregarGradeFirebase();
@@ -1953,6 +1957,60 @@ const auth = {
         } catch(e) { console.warn('_renderFaixaHeader error:', e.message); }
     },
     _titularSessao: null,
+
+    _pedirFotoObrigatoria() {
+        if (document.getElementById('modal-foto-obrig')) return;
+        const modal = document.createElement('div');
+        modal.id = 'modal-foto-obrig';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.97);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+        modal.innerHTML = `
+        <div style="background:#0f172a;border:2px solid #6366f1;border-radius:20px;padding:28px 20px;max-width:380px;width:100%;text-align:center;">
+            <div style="font-size:2.5rem;margin-bottom:12px;">📸</div>
+            <div style="font-size:1rem;font-weight:800;color:#e2e8f0;margin-bottom:8px;">Adicione sua foto de perfil</div>
+            <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:24px;line-height:1.5;">Para continuar usando o app, é necessário adicionar uma foto de perfil. Isso ajuda sua equipe a te identificar!</div>
+            <div id="foto-obrig-preview" style="width:110px;height:110px;border-radius:50%;background:#1e293b;border:3px dashed #475569;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;overflow:hidden;cursor:pointer;" onclick="document.getElementById('foto-obrig-input').click()">
+                <span>👤</span>
+            </div>
+            <input type="file" id="foto-obrig-input" accept="image/*" capture="user" style="display:none" onchange="auth._onFotoObrigSelecionada(this)">
+            <button onclick="document.getElementById('foto-obrig-input').click()" style="width:100%;padding:14px;background:#6366f1;color:#fff;border:none;border-radius:12px;font-size:0.85rem;font-weight:800;cursor:pointer;margin-bottom:10px;">📷 Escolher / Tirar Foto</button>
+            <div id="foto-obrig-status" style="font-size:0.72rem;color:#94a3b8;min-height:18px;"></div>
+        </div>`;
+        document.body.appendChild(modal);
+    },
+
+    async _onFotoObrigSelecionada(input) {
+        const file = input.files[0];
+        if (!file) return;
+        const status = document.getElementById('foto-obrig-status');
+        const preview = document.getElementById('foto-obrig-preview');
+        // Preview imediato
+        const reader = new FileReader();
+        reader.onload = e => {
+            preview.innerHTML = `<img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;">`;
+        };
+        reader.readAsDataURL(file);
+        // Upload
+        status.textContent = '⏳ Enviando foto...';
+        try {
+            const uid = auth.currentUser?.id;
+            if (!uid) throw new Error('Usuário não identificado');
+            const ref = firebase.storage().ref().child(`fotos_perfil/${uid}.jpg`);
+            const snap = await ref.put(file, { contentType: file.type });
+            const url = await snap.ref.getDownloadURL();
+            const colecao = auth.role === 'professor' ? 'professores' : 'alunos';
+            await db.collection(colecao).doc(uid).update({ fotoPerfil: url });
+            auth.currentUser.fotoPerfil = url;
+            status.textContent = '✅ Foto salva!';
+            setTimeout(() => {
+                const modal = document.getElementById('modal-foto-obrig');
+                if (modal) modal.remove();
+                // Se ainda não assinou contrato, abre agora
+                if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
+            }, 800);
+        } catch(e) {
+            status.textContent = '❌ Erro ao salvar: ' + e.message;
+        }
+    },
 
     async acessarComoDependente(depId) {
         const doc = await db.collection('alunos').doc(depId).get();

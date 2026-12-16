@@ -1959,13 +1959,20 @@ const auth = {
     },
     _titularSessao: null,
 
-    _verificarFotoObrigatoria() {
+    async _verificarFotoObrigatoria() {
         const ehAlunoOuProf = this.role === 'aluno' || this.role === 'professor' || this.eAluno;
         if (!ehAlunoOuProf) return;
+        if (this.currentUser?.fotoValidada) return; // já aprovada, ok
+        // Verifica se há foto aguardando aprovação
+        const uid = this.currentUser?.id;
+        if (uid) {
+            try {
+                const pend = await db.collection('fotosPendentes').doc(uid).get();
+                if (pend.exists) return; // foto enviada, aguardando admin — não bloqueia
+            } catch(_) {}
+        }
         const precisaFoto = !this.currentUser?.fotoPerfil || !this.currentUser?.fotoValidada;
-        console.warn('[FOTO] role='+this.role+' eAluno='+!!this.eAluno+' fotoPerfil='+!!this.currentUser?.fotoPerfil+' fotoValidada='+!!this.currentUser?.fotoValidada+' bloquear='+precisaFoto);
         if (precisaFoto) {
-            // Tenta imediatamente e depois com delay (PWA cache pode atrasar render)
             this._pedirFotoObrigatoria();
             setTimeout(() => this._pedirFotoObrigatoria(), 1500);
         }
@@ -2029,27 +2036,16 @@ const auth = {
                 ts: Date.now()
             });
             auth.currentUser.fotoPendente = url;
-            // Mostra tela de aguardo
-            const modal = document.getElementById('modal-foto-obrig');
-            if (modal) modal.querySelector('div').innerHTML = `
-                <div style="font-size:2.5rem;margin-bottom:16px;">⏳</div>
-                <div style="font-size:1rem;font-weight:800;color:#e2e8f0;margin-bottom:8px;">Foto enviada!</div>
-                <div style="font-size:0.78rem;color:#94a3b8;line-height:1.5;margin-bottom:20px;">Sua foto está aguardando aprovação do administrador.<br>Você será liberado assim que for aprovada.<br><br><span style="color:#f59e0b;font-size:0.7rem;">⚠️ Certifique-se de que enviou uma foto do seu rosto.</span></div>
-                <img src="${url}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid #6366f1;margin:0 auto 16px;display:block;">
-                <button onclick="auth._trocarFotoPendente()" style="width:100%;padding:12px;background:none;border:1px solid #475569;color:#94a3b8;border-radius:12px;font-size:0.78rem;cursor:pointer;">↩ Enviar outra foto</button>`;
-            // Listener em fotosPendentes: quando admin aprovar, uid some da coleção → verifica doc principal
-            const unsubFoto = db.collection('fotosPendentes').doc(uid).onSnapshot(async d => {
-                if (!d.exists) {
-                    unsubFoto();
-                    const docUser = await db.collection(colecao).doc(uid).get();
-                    if (docUser.data()?.fotoValidada) {
-                        auth.currentUser.fotoPerfil = docUser.data().fotoPerfil;
-                        auth.currentUser.fotoValidada = true;
-                        document.getElementById('modal-foto-obrig')?.remove();
-                        if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
-                    }
-                }
-            });
+            auth.currentUser.fotoPerfil = url; // mostra a foto imediatamente no perfil
+            // Libera o app agora — bloqueia de novo só se admin rejeitar
+            document.getElementById('modal-foto-obrig')?.remove();
+            // Toast informativo
+            const toast = document.createElement('div');
+            toast.style.cssText = 'position:fixed;bottom:80px;left:50%;transform:translateX(-50%);background:#1e293b;border:1px solid #6366f1;color:#e2e8f0;padding:12px 20px;border-radius:12px;font-size:0.75rem;z-index:9999;text-align:center;max-width:300px;line-height:1.5;';
+            toast.innerHTML = '✅ Foto enviada!<br><span style="color:#94a3b8;font-size:0.7rem;">Aguardando aprovação do admin.<br>Se não aprovada, você será bloqueado no próximo acesso.</span>';
+            document.body.appendChild(toast);
+            setTimeout(() => toast.remove(), 6000);
+            if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
         } catch(e) {
             status.textContent = '❌ Erro ao salvar: ' + e.message;
             if (btn) btn.disabled = false;

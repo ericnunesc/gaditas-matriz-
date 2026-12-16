@@ -2018,7 +2018,7 @@ const auth = {
         try {
             const uid = auth.currentUser?.id;
             if (!uid) throw new Error('Usuário não identificado');
-            const ref = firebase.storage().ref().child(`fotos_perfil_pendentes/${uid}.jpg`);
+            const ref = firebase.storage().ref().child(`fotos_perfil/${uid}_pendente.jpg`);
             const snap = await ref.put(file, { contentType: file.type });
             const url = await snap.ref.getDownloadURL();
             const colecao = auth.currentUser?.colecao || (auth.eAluno ? 'alunos' : (auth.role === 'professor' ? 'professores' : 'alunos'));
@@ -2105,10 +2105,13 @@ const auth = {
         if (!pend?.url) return;
         const colecao = pend.colecao || 'alunos';
         // Copia foto para o caminho definitivo
-        const ref = firebase.storage().ref().child(`fotos_perfil/${uid}.jpg`);
+        // Renomeia de _pendente para definitivo dentro do mesmo bucket
+        const refFinal = firebase.storage().ref().child(`fotos_perfil/${uid}.jpg`);
         const blob = await (await fetch(pend.url)).blob();
-        const upload = await ref.put(blob, { contentType: 'image/jpeg' });
+        const upload = await refFinal.put(blob, { contentType: 'image/jpeg' });
         const urlFinal = await upload.ref.getDownloadURL();
+        // Remove arquivo pendente
+        try { await firebase.storage().ref().child(`fotos_perfil/${uid}_pendente.jpg`).delete(); } catch(_) {}
         // Salva no documento do usuário
         await db.collection(colecao).doc(uid).set({
             fotoPerfil: urlFinal,

@@ -1987,7 +1987,11 @@ const auth = {
                 ${temFotoInvalida && fotoAtual ? `<img src="${fotoAtual}" style="width:100%;height:100%;object-fit:cover;">` : '<span>👤</span>'}
             </div>
             <input type="file" id="foto-obrig-input" accept="image/*" style="display:none" onchange="auth._onFotoObrigSelecionada(this)">
-            <button onclick="document.getElementById('foto-obrig-input').click()" style="width:100%;padding:14px;background:#6366f1;color:#fff;border:none;border-radius:12px;font-size:0.85rem;font-weight:800;cursor:pointer;margin-bottom:10px;">📷 Escolher / Tirar Foto</button>
+            <input type="file" id="foto-obrig-camera" accept="image/*" capture="user" style="display:none" onchange="auth._onFotoObrigSelecionada(this)">
+            <div style="display:flex;gap:8px;margin-bottom:10px;">
+                <button onclick="document.getElementById('foto-obrig-camera').click()" style="flex:1;padding:14px;background:#6366f1;color:#fff;border:none;border-radius:12px;font-size:0.82rem;font-weight:800;cursor:pointer;">📸 Câmera</button>
+                <button onclick="document.getElementById('foto-obrig-input').click()" style="flex:1;padding:14px;background:#334155;color:#e2e8f0;border:none;border-radius:12px;font-size:0.82rem;font-weight:800;cursor:pointer;">🖼️ Galeria</button>
+            </div>
             <div id="foto-obrig-status" style="font-size:0.72rem;color:#94a3b8;min-height:18px;"></div>
         </div>`;
         document.body.appendChild(modal);

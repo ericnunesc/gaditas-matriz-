@@ -2036,27 +2036,59 @@ const auth = {
 
     async _validarFotoPessoa(dataUrl) {
         try {
-            // Redimensiona para 512px para economizar tokens na API
             const img = new Image();
             await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
-            const canvas = document.createElement('canvas');
-            const MAX = 512;
-            const scale = Math.min(1, MAX / Math.max(img.width, img.height));
-            canvas.width = Math.round(img.width * scale);
-            canvas.height = Math.round(img.height * scale);
-            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
-            const resized = canvas.toDataURL('image/jpeg', 0.7);
-            const base64 = resized.split(',')[1];
 
-            const r = await fetch('/api/validar-foto', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' })
-            });
-            const d = await r.json();
-            return { ok: !!d.ok, msg: d.msg || 'Foto inválida. Envie uma selfie ou foto com seu rosto visível.' };
-        } catch(e) {
-            return { ok: true }; // em erro de rede, não bloqueia
+            // 1. Variância mínima — rejeita cor sólida
+            const cv = document.createElement('canvas');
+            cv.width = cv.height = 64;
+            const cx = cv.getContext('2d');
+            cx.drawImage(img, 0, 0, 64, 64);
+            const px = cx.getImageData(0, 0, 64, 64).data;
+            let sR=0,sG=0,sB=0,n=64*64;
+            for(let i=0;i<px.length;i+=4){sR+=px[i];sG+=px[i+1];sB+=px[i+2];}
+            const mR=sR/n,mG=sG/n,mB=sB/n;
+            let vr=0;
+            for(let i=0;i<px.length;i+=4){vr+=(px[i]-mR)**2+(px[i+1]-mG)**2+(px[i+2]-mB)**2;}
+            if(vr/(3*n)<150) return {ok:false,msg:'Imagem muito simples (cor sólida). Envie uma foto sua.'};
+
+            // 2. FaceDetector nativo (Chrome/Android — grátis, sem API)
+            if(typeof FaceDetector!=='undefined'){
+                try{
+                    const fd=new FaceDetector({fastMode:false});
+                    const faces=await fd.detect(img);
+                    if(faces.length>0) return {ok:true};
+                    return {ok:false,msg:'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.'};
+                }catch(_){}
+            }
+
+            // 3. MediaPipe FaceDetection (grátis, funciona em todos os browsers)
+            if(typeof FaceDetection==='undefined'){
+                await new Promise((res,rej)=>{
+                    const s=document.createElement('script');
+                    s.src='https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4/face_detection.js';
+                    s.onload=res; s.onerror=rej;
+                    document.head.appendChild(s);
+                });
+            }
+            if(typeof FaceDetection!=='undefined'){
+                const result=await new Promise(resolve=>{
+                    const fd=new FaceDetection({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4/${f}`});
+                    fd.setOptions({model:'short',minDetectionConfidence:0.5});
+                    fd.onResults(r=>resolve(r));
+                    fd.send({image:img}).catch(()=>resolve(null));
+                    setTimeout(()=>resolve(null),8000);
+                });
+                if(result){
+                    if((result.detections||[]).length>0) return {ok:true};
+                    return {ok:false,msg:'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.'};
+                }
+            }
+
+            // 4. Sem detecção disponível — aceita (não bloqueia)
+            return {ok:true};
+        }catch(e){
+            return {ok:true};
         }
     },
 

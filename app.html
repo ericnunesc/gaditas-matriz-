@@ -627,6 +627,17 @@
                     <div id="lista-relatos-saude"></div>
                 </div>
 
+                <!-- ══ FOTOS PENDENTES DE APROVAÇÃO (admin) ══ -->
+                <div id="card-fotos-pendentes-admin" style="background:#1e293b; border:1px solid #6366f155; border-radius:12px; padding:15px; margin-bottom:15px; display:none;">
+                    <div style="display:flex; justify-content:space-between; align-items:center;">
+                        <span style="font-size:0.8rem; font-weight:800; color:#818cf8;">
+                            📸 FOTOS PENDENTES
+                            <span id="badge-fotos-pendentes" style="background:#6366f1; color:#fff; border-radius:10px; padding:1px 7px; font-size:0.6rem; margin-left:6px; font-weight:800;">0</span>
+                        </span>
+                        <button onclick="auth.abrirAprovacaoFotos()" style="background:#6366f1; border:none; color:#fff; cursor:pointer; font-size:0.72rem; font-weight:800; padding:5px 12px; border-radius:8px;">Ver e Aprovar</button>
+                    </div>
+                </div>
+
                 <!-- ══ DEPOIMENTOS PENDENTES (admin) ══ -->
                 <div id="card-depoimentos-admin" class="gestao-acc-fechado" style="background:#1e293b; border:1px solid #f59e0b55; border-radius:12px; padding:15px; margin-bottom:15px; display:none;">
                     <div onclick="if(!event.target.closest('button')) ui.toggleCard('card-depoimentos-admin')" style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; cursor:pointer; user-select:none;">

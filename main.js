@@ -1729,6 +1729,8 @@ const auth = {
         }
         // Badge de depoimentos aprovados (carrega em background)
         academia._carregarBadgeDepoimentos();
+        // Badge de fotos pendentes (só admin)
+        if (this.role === 'admin') auth._carregarBadgeFotosPendentes();
         // Badge e painel de solicitações de avaliação física (admin/professor)
         if (this.role === 'admin' || this.role === 'professor') avaliacaoFisica.iniciarListenerSolicitacoes();
 
@@ -2006,40 +2008,113 @@ const auth = {
         });
         preview.innerHTML = `<img src="${dataUrl}" style="width:100%;height:100%;object-fit:cover;">`;
 
-        // Validação
-        status.textContent = '🔍 Analisando imagem...';
-        if (btn) btn.disabled = true;
-        const validacao = await auth._validarFotoPessoa(dataUrl);
-        if (!validacao.ok) {
-            preview.innerHTML = `<span>👤</span>`;
-            status.innerHTML = `<span style="color:#f87171">❌ ${validacao.msg}</span>`;
-            if (btn) btn.disabled = false;
-            input.value = '';
-            return;
-        }
-
-        // Upload
+        // Upload — foto vai como pendente, aguarda aprovação do admin
         status.textContent = '⏳ Enviando foto...';
+        if (btn) btn.disabled = true;
         try {
             const uid = auth.currentUser?.id;
             if (!uid) throw new Error('Usuário não identificado');
-            const ref = firebase.storage().ref().child(`fotos_perfil/${uid}.jpg`);
+            const ref = firebase.storage().ref().child(`fotos_perfil_pendentes/${uid}.jpg`);
             const snap = await ref.put(file, { contentType: file.type });
             const url = await snap.ref.getDownloadURL();
             const colecao = auth.role === 'professor' ? 'professores' : 'alunos';
-            await db.collection(colecao).doc(uid).update({ fotoPerfil: url, fotoValidada: true });
-            auth.currentUser.fotoPerfil = url;
-            auth.currentUser.fotoValidada = true;
-            status.textContent = '✅ Foto salva!';
-            setTimeout(() => {
-                const modal = document.getElementById('modal-foto-obrig');
-                if (modal) modal.remove();
-                if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
-            }, 800);
+            // Salva como pendente — NÃO marca fotoValidada ainda
+            await db.collection(colecao).doc(uid).update({ fotoPendente: url });
+            auth.currentUser.fotoPendente = url;
+            // Mostra tela de aguardo (sem fechar o modal — aluno fica bloqueado)
+            const modal = document.getElementById('modal-foto-obrig');
+            if (modal) modal.querySelector('div').innerHTML = `
+                <div style="font-size:2.5rem;margin-bottom:16px;">⏳</div>
+                <div style="font-size:1rem;font-weight:800;color:#e2e8f0;margin-bottom:8px;">Foto enviada!</div>
+                <div style="font-size:0.78rem;color:#94a3b8;line-height:1.5;margin-bottom:20px;">Sua foto está aguardando aprovação do administrador.<br>Você será liberado assim que for aprovada.<br><br><span style="color:#f59e0b;font-size:0.7rem;">⚠️ Certifique-se de que enviou uma foto do seu rosto.</span></div>
+                <img src="${url}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid #6366f1;margin:0 auto 16px;display:block;">
+                <button onclick="auth._trocarFotoPendente()" style="width:100%;padding:12px;background:none;border:1px solid #475569;color:#94a3b8;border-radius:12px;font-size:0.78rem;cursor:pointer;">↩ Enviar outra foto</button>`;
+            // Listener: se admin aprovar, libera o app em tempo real
+            const unsubFoto = db.collection(colecao).doc(uid).onSnapshot(d => {
+                if (d.data()?.fotoValidada) {
+                    unsubFoto();
+                    auth.currentUser.fotoPerfil = d.data().fotoPerfil;
+                    auth.currentUser.fotoValidada = true;
+                    document.getElementById('modal-foto-obrig')?.remove();
+                    if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
+                }
+            });
         } catch(e) {
             status.textContent = '❌ Erro ao salvar: ' + e.message;
             if (btn) btn.disabled = false;
         }
+    },
+
+    _trocarFotoPendente() {
+        document.getElementById('modal-foto-obrig')?.remove();
+        setTimeout(() => auth._pedirFotoObrigatoria(), 100);
+    },
+
+    async _carregarBadgeFotosPendentes() {
+        try {
+            const snap = await db.collection('alunos').where('fotoPendente', '!=', null).get();
+            const total = snap.docs.filter(d => d.data().fotoPendente).length;
+            const badge = document.getElementById('badge-fotos-pendentes');
+            const card = document.getElementById('card-fotos-pendentes-admin');
+            if (card) card.style.display = total > 0 ? 'block' : 'none';
+            if (badge) badge.textContent = total;
+        } catch(_) {}
+    },
+
+    // ── Admin: aprovar/rejeitar fotos pendentes ────────────
+    async abrirAprovacaoFotos() {
+        const snap = await db.collection('alunos').where('fotoPendente', '!=', null).get();
+        const pendentes = snap.docs.filter(d => d.data().fotoPendente);
+        if (!pendentes.length) { alert('Nenhuma foto pendente de aprovação.'); return; }
+        const modal = document.createElement('div');
+        modal.id = 'modal-aprova-fotos';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.95);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;box-sizing:border-box;';
+        const cards = pendentes.map(d => {
+            const a = d.data();
+            return `<div style="background:#1e293b;border-radius:14px;padding:16px;text-align:center;min-width:160px;">
+                <img src="${a.fotoPendente}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid #6366f1;margin-bottom:10px;">
+                <div style="font-size:0.75rem;font-weight:800;color:#e2e8f0;margin-bottom:10px;">${a.nome||'—'}</div>
+                <div style="display:flex;gap:6px;justify-content:center;">
+                    <button onclick="auth._aprovarFoto('${d.id}')" style="padding:8px 14px;background:#065f46;border:none;color:#6ee7b7;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">✅ Aprovar</button>
+                    <button onclick="auth._rejeitarFoto('${d.id}')" style="padding:8px 14px;background:#7f1d1d;border:none;color:#fca5a5;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">❌ Rejeitar</button>
+                </div>
+            </div>`;
+        }).join('');
+        modal.innerHTML = `<div style="background:#0f172a;border-radius:20px;padding:20px;max-width:500px;width:100%;max-height:90vh;overflow-y:auto;">
+            <div style="font-size:0.85rem;font-weight:800;color:#818cf8;margin-bottom:16px;">📸 Fotos pendentes de aprovação (${pendentes.length})</div>
+            <div style="display:flex;flex-wrap:wrap;gap:12px;margin-bottom:16px;">${cards}</div>
+            <button onclick="document.getElementById('modal-aprova-fotos').remove()" style="width:100%;padding:10px;background:none;border:1px solid #334155;color:#64748b;border-radius:10px;font-size:0.8rem;cursor:pointer;">Fechar</button>
+        </div>`;
+        document.body.appendChild(modal);
+    },
+
+    async _aprovarFoto(alunoId) {
+        const snap = await db.collection('alunos').doc(alunoId).get();
+        const url = snap.data()?.fotoPendente;
+        if (!url) return;
+        // Move para fotos_perfil no Storage
+        const ref = firebase.storage().ref().child(`fotos_perfil/${alunoId}.jpg`);
+        const blob = await (await fetch(url)).blob();
+        const upload = await ref.put(blob, { contentType: 'image/jpeg' });
+        const urlFinal = await upload.ref.getDownloadURL();
+        await db.collection('alunos').doc(alunoId).update({
+            fotoPerfil: urlFinal,
+            fotoValidada: true,
+            fotoPendente: firebase.firestore.FieldValue.delete()
+        });
+        document.getElementById('modal-aprova-fotos')?.remove();
+        this.abrirAprovacaoFotos().catch(() => alert('✅ Foto aprovada!'));
+    },
+
+    async _rejeitarFoto(alunoId) {
+        if (!confirm('Rejeitar esta foto? O aluno terá que enviar outra.')) return;
+        await db.collection('alunos').doc(alunoId).update({
+            fotoPendente: firebase.firestore.FieldValue.delete(),
+            fotoPerfil: firebase.firestore.FieldValue.delete(),
+            fotoValidada: firebase.firestore.FieldValue.delete()
+        });
+        document.getElementById('modal-aprova-fotos')?.remove();
+        alert('❌ Foto rejeitada. O aluno será solicitado a enviar outra.');
     },
 
     async _validarFotoPessoa(dataUrl) {

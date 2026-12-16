@@ -2051,20 +2051,22 @@ const auth = {
     },
 
     async _carregarBadgeFotosPendentes() {
+        const card = document.getElementById('card-fotos-pendentes-admin');
+        const badge = document.getElementById('badge-fotos-pendentes');
+        if (card) card.style.display = 'block'; // sempre visível para admin
         try {
-            const snap = await db.collection('alunos').where('fotoPendente', '!=', null).get();
-            const total = snap.docs.filter(d => d.data().fotoPendente).length;
-            const badge = document.getElementById('badge-fotos-pendentes');
-            const card = document.getElementById('card-fotos-pendentes-admin');
-            if (card) card.style.display = total > 0 ? 'block' : 'none';
+            // Busca todos os alunos com fotoPendente (sem depender de índice)
+            const snap = await db.collection('alunos').get();
+            const total = snap.docs.filter(d => !!d.data().fotoPendente).length;
             if (badge) badge.textContent = total;
-        } catch(_) {}
+            if (card) card.style.display = 'block';
+        } catch(e) { console.warn('badge fotos pendentes:', e.message); }
     },
 
     // ── Admin: aprovar/rejeitar fotos pendentes ────────────
     async abrirAprovacaoFotos() {
-        const snap = await db.collection('alunos').where('fotoPendente', '!=', null).get();
-        const pendentes = snap.docs.filter(d => d.data().fotoPendente);
+        const snap = await db.collection('alunos').get();
+        const pendentes = snap.docs.filter(d => !!d.data().fotoPendente);
         if (!pendentes.length) { alert('Nenhuma foto pendente de aprovação.'); return; }
         const modal = document.createElement('div');
         modal.id = 'modal-aprova-fotos';

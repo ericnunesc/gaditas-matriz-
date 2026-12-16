@@ -352,12 +352,12 @@ input,select{font-family:inherit}
           <div class="stat-value" id="stat-ativos">—</div>
           <div class="stat-sub">cadastrados</div>
         </div>
-        <div class="stat-card red">
+        <div class="stat-card red" id="card-inad" style="cursor:pointer" onclick="rec.irParaInadimplentes()">
           <div class="stat-label">Inadimplentes</div>
           <div class="stat-value" id="stat-inad">—</div>
           <div class="stat-sub">com pagamento em atraso</div>
         </div>
-        <div class="stat-card accent">
+        <div class="stat-card accent" id="card-hoje" style="cursor:pointer" onclick="rec.irParaVencendoHoje()">
           <div class="stat-label">Vencendo Hoje</div>
           <div class="stat-value" id="stat-hoje">—</div>
           <div class="stat-sub">faturas do dia</div>
@@ -886,16 +886,90 @@ const rec = {
   },
 
   async _carregarStatInad() {
+    if (!rec.podeFin()) {
+      qs('card-inad').style.display = 'none';
+      qs('card-hoje').style.display = 'none';
+      return;
+    }
+    const hoje = new Date().toISOString().split('T')[0];
     try {
-      const r = await fetch('/api/asaas?endpoint=payments&status=OVERDUE&limit=1');
-      const d = await r.json();
-      const total = d.totalCount || 0;
-      qs('stat-inad').textContent = total;
-      qs('stat-hoje').textContent = '—';
+      const [rInad, rHoje] = await Promise.all([
+        fetch('/api/asaas?endpoint=payments&status=OVERDUE&limit=100'),
+        fetch(`/api/asaas?endpoint=payments&status=PENDING&dueDate=${hoje}&limit=100`)
+      ]);
+      const [dInad, dHoje] = await Promise.all([rInad.json(), rHoje.json()]);
+
+      // Inadimplentes: filtra pelos alunos ativos
+      const overduePorCliente = {};
+      (dInad.data || []).forEach(p => { overduePorCliente[p.customer] = true; });
+      const inadCount = this._allAlunos.filter(a => a.status !== 'trancado' && a.status !== 'inativo' && a.asaasId && overduePorCliente[a.asaasId]).length;
+      qs('stat-inad').textContent = inadCount;
       const badge = qs('badge-inadimplentes');
-      if (total > 0) { badge.textContent = total; badge.classList.remove('hidden'); }
+      if (inadCount > 0) { badge.textContent = inadCount; badge.classList.remove('hidden'); }
+
+      // Vencendo hoje
+      const hojeCount = dHoje.totalCount || (dHoje.data || []).length;
+      qs('stat-hoje').textContent = hojeCount;
     } catch(_) {
       qs('stat-inad').textContent = '—';
+      qs('stat-hoje').textContent = '—';
+    }
+  },
+
+  irParaInadimplentes() {
+    if (!rec.podeFin()) return;
+    rec.nav('financeiro');
+    this.verInadimplentes();
+  },
+
+  irParaVencendoHoje() {
+    if (!rec.podeFin()) return;
+    rec.nav('financeiro');
+    this.verVencendoHoje();
+  },
+
+  async verVencendoHoje() {
+    const hoje = new Date().toISOString().split('T')[0];
+    qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Vencendo Hoje</div><div class="empty"><div class="spin">⏳</div><div class="empty-text" style="margin-top:8px">Buscando...</div></div></div>`;
+    try {
+      let payments = [], offset = 0;
+      while (true) {
+        const r = await fetch(`/api/asaas?endpoint=payments&status=PENDING&dueDate=${hoje}&limit=100&offset=${offset}`);
+        const d = await r.json();
+        const items = d.data || [];
+        payments = payments.concat(items);
+        if (payments.length >= (d.totalCount || 0) || items.length < 100) break;
+        offset += 100;
+      }
+      if (!payments.length) {
+        qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Vencendo Hoje</div><div class="empty"><div class="empty-icon">✅</div><div class="empty-text">Nenhuma fatura vencendo hoje!</div></div></div>`;
+        return;
+      }
+      const porCliente = {};
+      payments.forEach(p => {
+        if (!porCliente[p.customer]) porCliente[p.customer] = { faturas: 0, valor: 0 };
+        porCliente[p.customer].faturas++;
+        porCliente[p.customer].valor += p.value || 0;
+      });
+      const ativos = this._allAlunos.filter(a => a.status !== 'trancado' && a.status !== 'inativo' && a.asaasId && porCliente[a.asaasId]);
+      let html = `<table class="tbl"><thead><tr><th>Aluno</th><th>Faixa</th><th>Faturas</th><th>Valor</th><th>Ações</th></tr></thead><tbody>`;
+      ativos.forEach(a => {
+        const cl = porCliente[a.asaasId];
+        html += `<tr>
+          <td><div style="font-weight:700">${a.nome||'—'}</div><div style="font-size:0.68rem;color:var(--sub)">${a.telefone||a.email||''}</div></td>
+          <td><span class="tag-faixa">${a.faixa||'—'}</span></td>
+          <td style="text-align:center;font-weight:700;color:#f59e0b">${cl.faturas}</td>
+          <td style="font-weight:700;color:#f59e0b">R$ ${cl.valor.toFixed(2).replace('.',',')}</td>
+          <td style="white-space:nowrap">
+            <button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${a.id}','${(a.nome||'').replace(/'/g,"\\'")}')">💰 Ver</button>
+            ${a.telefone?`<button class="btn btn-green btn-sm" style="margin-left:4px" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 Cobrar</button>`:''}
+          </td>
+        </tr>`;
+      });
+      html += '</tbody></table>';
+      qs('fin-resultado').innerHTML = `<div class="card"><div class="card-title">Vencendo Hoje — ${hoje} (${ativos.length} alunos)</div>${html}</div>`;
+    } catch(e) {
+      qs('fin-resultado').innerHTML = `<div class="card"><div class="empty"><div class="empty-icon">❌</div><div class="empty-text">Erro: ${e.message}</div></div></div>`;
     }
   },
 

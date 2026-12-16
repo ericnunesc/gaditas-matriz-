@@ -2045,58 +2045,30 @@ const auth = {
     async _validarFotoPessoa(dataUrl) {
         try {
             const img = new Image();
+            img.crossOrigin = 'anonymous';
             await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
 
-            // 1. Variância mínima — rejeita cor sólida
-            const cv = document.createElement('canvas');
-            cv.width = cv.height = 64;
-            const cx = cv.getContext('2d');
-            cx.drawImage(img, 0, 0, 64, 64);
-            const px = cx.getImageData(0, 0, 64, 64).data;
-            let sR=0,sG=0,sB=0,n=64*64;
-            for(let i=0;i<px.length;i+=4){sR+=px[i];sG+=px[i+1];sB+=px[i+2];}
-            const mR=sR/n,mG=sG/n,mB=sB/n;
-            let vr=0;
-            for(let i=0;i<px.length;i+=4){vr+=(px[i]-mR)**2+(px[i+1]-mG)**2+(px[i+2]-mB)**2;}
-            if(vr/(3*n)<150) return {ok:false,msg:'Imagem muito simples (cor sólida). Envie uma foto sua.'};
+            const _carregar = (url) => new Promise((res, rej) => {
+                if (document.querySelector(`script[src="${url}"]`)) { res(); return; }
+                const s = document.createElement('script');
+                s.src = url; s.onload = res; s.onerror = rej;
+                document.head.appendChild(s);
+            });
 
-            // 2. FaceDetector nativo (Chrome/Android — grátis, sem API)
-            if(typeof FaceDetector!=='undefined'){
-                try{
-                    const fd=new FaceDetector({fastMode:false});
-                    const faces=await fd.detect(img);
-                    if(faces.length>0) return {ok:true};
-                    return {ok:false,msg:'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.'};
-                }catch(_){}
-            }
+            // Carrega TF.js + BlazeFace (modelos leves, CDN gratuito)
+            await _carregar('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js');
+            await _carregar('https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js');
 
-            // 3. MediaPipe FaceDetection (grátis, funciona em todos os browsers)
-            if(typeof FaceDetection==='undefined'){
-                await new Promise((res,rej)=>{
-                    const s=document.createElement('script');
-                    s.src='https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4/face_detection.js';
-                    s.onload=res; s.onerror=rej;
-                    document.head.appendChild(s);
-                });
-            }
-            if(typeof FaceDetection!=='undefined'){
-                const result=await new Promise(resolve=>{
-                    const fd=new FaceDetection({locateFile:f=>`https://cdn.jsdelivr.net/npm/@mediapipe/face_detection@0.4/${f}`});
-                    fd.setOptions({model:'short',minDetectionConfidence:0.5});
-                    fd.onResults(r=>resolve(r));
-                    fd.send({image:img}).catch(()=>resolve(null));
-                    setTimeout(()=>resolve(null),8000);
-                });
-                if(result){
-                    if((result.detections||[]).length>0) return {ok:true};
-                    return {ok:false,msg:'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.'};
-                }
-            }
+            if (typeof blazeface === 'undefined') return {ok:true}; // fallback seguro
 
-            // 4. Sem detecção disponível — aceita (não bloqueia)
-            return {ok:true};
-        }catch(e){
-            return {ok:true};
+            const model = await blazeface.load();
+            const predictions = await model.estimateFaces(img, false);
+
+            if (predictions.length > 0) return {ok: true};
+            return {ok: false, msg: 'Nenhum rosto detectado. Envie uma selfie ou foto com seu rosto visível (não pode ser foto de objeto ou roupa).'};
+        } catch(e) {
+            console.warn('[FOTO validação]', e.message);
+            return {ok: true}; // erro técnico: não bloqueia
         }
     },
 

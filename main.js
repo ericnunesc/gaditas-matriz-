@@ -2043,6 +2043,9 @@ const auth = {
     },
 
     async _validarFotoPessoa(dataUrl) {
+        const MSG_INVALIDA = 'Foto inválida ❌\n\nEnvie uma selfie ou foto com seu rosto visível.\nFotos de objetos, roupas ou logos não são aceitas.';
+        const MSG_ERRO = 'Não foi possível validar a foto. Tente novamente com uma selfie clara e bem iluminada.';
+
         try {
             const img = new Image();
             img.crossOrigin = 'anonymous';
@@ -2055,20 +2058,33 @@ const auth = {
                 document.head.appendChild(s);
             });
 
-            // Carrega TF.js + BlazeFace (modelos leves, CDN gratuito)
+            // Tenta FaceDetector nativo primeiro (Chrome/Android — instantâneo)
+            if (typeof FaceDetector !== 'undefined') {
+                try {
+                    const fd = new FaceDetector({ fastMode: false });
+                    const faces = await fd.detect(img);
+                    return faces.length > 0 ? {ok: true} : {ok: false, msg: MSG_INVALIDA};
+                } catch(_) {}
+            }
+
+            // BlazeFace via TF.js
             await _carregar('https://cdn.jsdelivr.net/npm/@tensorflow/tfjs@4.17.0/dist/tf.min.js');
             await _carregar('https://cdn.jsdelivr.net/npm/@tensorflow-models/blazeface@0.0.7/dist/blazeface.min.js');
 
-            if (typeof blazeface === 'undefined') return {ok:true}; // fallback seguro
+            if (typeof blazeface === 'undefined') {
+                // CDN falhou — bloqueia e pede nova tentativa
+                return {ok: false, msg: MSG_ERRO};
+            }
 
             const model = await blazeface.load();
             const predictions = await model.estimateFaces(img, false);
 
-            if (predictions.length > 0) return {ok: true};
-            return {ok: false, msg: 'Nenhum rosto detectado. Envie uma selfie ou foto com seu rosto visível (não pode ser foto de objeto ou roupa).'};
+            return predictions.length > 0 ? {ok: true} : {ok: false, msg: MSG_INVALIDA};
+
         } catch(e) {
-            console.warn('[FOTO validação]', e.message);
-            return {ok: true}; // erro técnico: não bloqueia
+            console.warn('[FOTO validação erro]', e.message);
+            // Nunca aprova automaticamente em erro — pede nova tentativa
+            return {ok: false, msg: MSG_ERRO};
         }
     },
 

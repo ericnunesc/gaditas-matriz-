@@ -1983,12 +1983,28 @@ const auth = {
         if (!file) return;
         const status = document.getElementById('foto-obrig-status');
         const preview = document.getElementById('foto-obrig-preview');
+        const btn = document.querySelector('#modal-foto-obrig button');
+
         // Preview imediato
-        const reader = new FileReader();
-        reader.onload = e => {
-            preview.innerHTML = `<img src="${e.target.result}" style="width:100%;height:100%;object-fit:cover;">`;
-        };
-        reader.readAsDataURL(file);
+        const dataUrl = await new Promise(res => {
+            const r = new FileReader();
+            r.onload = e => res(e.target.result);
+            r.readAsDataURL(file);
+        });
+        preview.innerHTML = `<img src="${dataUrl}" style="width:100%;height:100%;object-fit:cover;">`;
+
+        // Validação
+        status.textContent = '🔍 Analisando imagem...';
+        if (btn) btn.disabled = true;
+        const validacao = await auth._validarFotoPessoa(dataUrl);
+        if (!validacao.ok) {
+            preview.innerHTML = `<span>👤</span>`;
+            status.innerHTML = `<span style="color:#f87171">❌ ${validacao.msg}</span>`;
+            if (btn) btn.disabled = false;
+            input.value = '';
+            return;
+        }
+
         // Upload
         status.textContent = '⏳ Enviando foto...';
         try {
@@ -2004,11 +2020,72 @@ const auth = {
             setTimeout(() => {
                 const modal = document.getElementById('modal-foto-obrig');
                 if (modal) modal.remove();
-                // Se ainda não assinou contrato, abre agora
                 if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
             }, 800);
         } catch(e) {
             status.textContent = '❌ Erro ao salvar: ' + e.message;
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    async _validarFotoPessoa(dataUrl) {
+        // 1. Verifica variância de cor (rejeita cor sólida/logo simples)
+        try {
+            const img = new Image();
+            await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
+            const canvas = document.createElement('canvas');
+            const SIZE = 64;
+            canvas.width = canvas.height = SIZE;
+            const ctx = canvas.getContext('2d');
+            ctx.drawImage(img, 0, 0, SIZE, SIZE);
+            const pixels = ctx.getImageData(0, 0, SIZE, SIZE).data;
+            let sumR = 0, sumG = 0, sumB = 0, n = SIZE * SIZE;
+            for (let i = 0; i < pixels.length; i += 4) { sumR += pixels[i]; sumG += pixels[i+1]; sumB += pixels[i+2]; }
+            const meanR = sumR/n, meanG = sumG/n, meanB = sumB/n;
+            let varR = 0, varG = 0, varB = 0;
+            for (let i = 0; i < pixels.length; i += 4) {
+                varR += (pixels[i]-meanR)**2;
+                varG += (pixels[i+1]-meanG)**2;
+                varB += (pixels[i+2]-meanB)**2;
+            }
+            const variancia = (varR + varG + varB) / (3 * n);
+            if (variancia < 200) return { ok: false, msg: 'Imagem muito simples (cor sólida ou logo). Envie uma foto sua.' };
+
+            // 2. Tenta FaceDetector nativo (Chrome/Android)
+            if (typeof FaceDetector !== 'undefined') {
+                try {
+                    const fd = new FaceDetector({ fastMode: true });
+                    const faces = await fd.detect(img);
+                    if (faces.length === 0) return { ok: false, msg: 'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.' };
+                    return { ok: true };
+                } catch(_) {}
+            }
+
+            // 3. Fallback: face-api.js via CDN
+            if (typeof faceapi === 'undefined') {
+                await new Promise((res, rej) => {
+                    const s = document.createElement('script');
+                    s.src = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';
+                    s.onload = res; s.onerror = rej;
+                    document.head.appendChild(s);
+                });
+            }
+            if (typeof faceapi !== 'undefined') {
+                try {
+                    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights';
+                    if (!faceapi.nets.tinyFaceDetector.isLoaded) {
+                        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
+                    }
+                    const detections = await faceapi.detectAllFaces(img, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.4 }));
+                    if (detections.length === 0) return { ok: false, msg: 'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.' };
+                    return { ok: true };
+                } catch(_) {}
+            }
+
+            // 4. Se nenhuma detecção disponível, aceita (variância já passou)
+            return { ok: true };
+        } catch(e) {
+            return { ok: true }; // em caso de erro técnico, não bloqueia
         }
     },
 

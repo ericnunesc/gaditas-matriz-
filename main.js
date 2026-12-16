@@ -2035,63 +2035,28 @@ const auth = {
     },
 
     async _validarFotoPessoa(dataUrl) {
-        // 1. Verifica variância de cor (rejeita cor sólida/logo simples)
         try {
+            // Redimensiona para 512px para economizar tokens na API
             const img = new Image();
             await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = dataUrl; });
             const canvas = document.createElement('canvas');
-            const SIZE = 64;
-            canvas.width = canvas.height = SIZE;
-            const ctx = canvas.getContext('2d');
-            ctx.drawImage(img, 0, 0, SIZE, SIZE);
-            const pixels = ctx.getImageData(0, 0, SIZE, SIZE).data;
-            let sumR = 0, sumG = 0, sumB = 0, n = SIZE * SIZE;
-            for (let i = 0; i < pixels.length; i += 4) { sumR += pixels[i]; sumG += pixels[i+1]; sumB += pixels[i+2]; }
-            const meanR = sumR/n, meanG = sumG/n, meanB = sumB/n;
-            let varR = 0, varG = 0, varB = 0;
-            for (let i = 0; i < pixels.length; i += 4) {
-                varR += (pixels[i]-meanR)**2;
-                varG += (pixels[i+1]-meanG)**2;
-                varB += (pixels[i+2]-meanB)**2;
-            }
-            const variancia = (varR + varG + varB) / (3 * n);
-            if (variancia < 200) return { ok: false, msg: 'Imagem muito simples (cor sólida ou logo). Envie uma foto sua.' };
+            const MAX = 512;
+            const scale = Math.min(1, MAX / Math.max(img.width, img.height));
+            canvas.width = Math.round(img.width * scale);
+            canvas.height = Math.round(img.height * scale);
+            canvas.getContext('2d').drawImage(img, 0, 0, canvas.width, canvas.height);
+            const resized = canvas.toDataURL('image/jpeg', 0.7);
+            const base64 = resized.split(',')[1];
 
-            // 2. Tenta FaceDetector nativo (Chrome/Android)
-            if (typeof FaceDetector !== 'undefined') {
-                try {
-                    const fd = new FaceDetector({ fastMode: true });
-                    const faces = await fd.detect(img);
-                    if (faces.length === 0) return { ok: false, msg: 'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.' };
-                    return { ok: true };
-                } catch(_) {}
-            }
-
-            // 3. Fallback: face-api.js via CDN
-            if (typeof faceapi === 'undefined') {
-                await new Promise((res, rej) => {
-                    const s = document.createElement('script');
-                    s.src = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/dist/face-api.min.js';
-                    s.onload = res; s.onerror = rej;
-                    document.head.appendChild(s);
-                });
-            }
-            if (typeof faceapi !== 'undefined') {
-                try {
-                    const MODEL_URL = 'https://cdn.jsdelivr.net/npm/face-api.js@0.22.2/weights';
-                    if (!faceapi.nets.tinyFaceDetector.isLoaded) {
-                        await faceapi.nets.tinyFaceDetector.loadFromUri(MODEL_URL);
-                    }
-                    const detections = await faceapi.detectAllFaces(img, new faceapi.TinyFaceDetectorOptions({ scoreThreshold: 0.4 }));
-                    if (detections.length === 0) return { ok: false, msg: 'Nenhum rosto detectado. Tire uma selfie ou foto com seu rosto visível.' };
-                    return { ok: true };
-                } catch(_) {}
-            }
-
-            // 4. Se nenhuma detecção disponível, aceita (variância já passou)
-            return { ok: true };
+            const r = await fetch('/api/validar-foto', {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ imageBase64: base64, mimeType: 'image/jpeg' })
+            });
+            const d = await r.json();
+            return { ok: !!d.ok, msg: d.msg || 'Foto inválida. Envie uma selfie ou foto com seu rosto visível.' };
         } catch(e) {
-            return { ok: true }; // em caso de erro técnico, não bloqueia
+            return { ok: true }; // em erro de rede, não bloqueia
         }
     },
 

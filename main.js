@@ -2017,12 +2017,15 @@ const auth = {
             const ref = firebase.storage().ref().child(`fotos_perfil_pendentes/${uid}.jpg`);
             const snap = await ref.put(file, { contentType: file.type });
             const url = await snap.ref.getDownloadURL();
-            // Professor em 'professores' ou professor promovido em 'alunos'
             const colecao = auth.currentUser?.colecao || (auth.eAluno ? 'alunos' : (auth.role === 'professor' ? 'professores' : 'alunos'));
-            // Salva como pendente — NÃO marca fotoValidada ainda
-            await db.collection(colecao).doc(uid).set({ fotoPendente: url }, { merge: true });
+            // Salva em coleção própria — evita problemas de permissão no doc do usuário
+            await db.collection('fotosPendentes').doc(uid).set({
+                uid, url, colecao,
+                nome: auth.currentUser?.nome || '',
+                ts: Date.now()
+            });
             auth.currentUser.fotoPendente = url;
-            // Mostra tela de aguardo (sem fechar o modal — aluno fica bloqueado)
+            // Mostra tela de aguardo
             const modal = document.getElementById('modal-foto-obrig');
             if (modal) modal.querySelector('div').innerHTML = `
                 <div style="font-size:2.5rem;margin-bottom:16px;">⏳</div>
@@ -2030,14 +2033,17 @@ const auth = {
                 <div style="font-size:0.78rem;color:#94a3b8;line-height:1.5;margin-bottom:20px;">Sua foto está aguardando aprovação do administrador.<br>Você será liberado assim que for aprovada.<br><br><span style="color:#f59e0b;font-size:0.7rem;">⚠️ Certifique-se de que enviou uma foto do seu rosto.</span></div>
                 <img src="${url}" style="width:110px;height:110px;border-radius:50%;object-fit:cover;border:3px solid #6366f1;margin:0 auto 16px;display:block;">
                 <button onclick="auth._trocarFotoPendente()" style="width:100%;padding:12px;background:none;border:1px solid #475569;color:#94a3b8;border-radius:12px;font-size:0.78rem;cursor:pointer;">↩ Enviar outra foto</button>`;
-            // Listener: se admin aprovar, libera o app em tempo real
-            const unsubFoto = db.collection(colecao).doc(uid).onSnapshot(d => {
-                if (d.data()?.fotoValidada) {
+            // Listener em fotosPendentes: quando admin aprovar, uid some da coleção → verifica doc principal
+            const unsubFoto = db.collection('fotosPendentes').doc(uid).onSnapshot(async d => {
+                if (!d.exists) {
                     unsubFoto();
-                    auth.currentUser.fotoPerfil = d.data().fotoPerfil;
-                    auth.currentUser.fotoValidada = true;
-                    document.getElementById('modal-foto-obrig')?.remove();
-                    if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
+                    const docUser = await db.collection(colecao).doc(uid).get();
+                    if (docUser.data()?.fotoValidada) {
+                        auth.currentUser.fotoPerfil = docUser.data().fotoPerfil;
+                        auth.currentUser.fotoValidada = true;
+                        document.getElementById('modal-foto-obrig')?.remove();
+                        if (!auth.currentUser?.contrato?.assinaturaImg && typeof contrato !== 'undefined') contrato.abrir();
+                    }
                 }
             });
         } catch(e) {
@@ -2056,24 +2062,15 @@ const auth = {
         const badge = document.getElementById('badge-fotos-pendentes');
         if (card) card.style.display = 'block';
         try {
-            const [snapA, snapP] = await Promise.all([
-                db.collection('alunos').get(),
-                db.collection('professores').get()
-            ]);
-            const total = [...snapA.docs, ...snapP.docs].filter(d => !!d.data().fotoPendente).length;
-            if (badge) badge.textContent = total;
+            const snap = await db.collection('fotosPendentes').get();
+            if (badge) badge.textContent = snap.size;
         } catch(e) { console.warn('badge fotos pendentes:', e.message); }
     },
 
     // ── Admin: aprovar/rejeitar fotos pendentes ────────────
     async abrirAprovacaoFotos() {
-        const [snapA, snapP] = await Promise.all([
-            db.collection('alunos').get(),
-            db.collection('professores').get()
-        ]);
-        const pendentes = [...snapA.docs.map(d => ({...d, _col: 'alunos'})),
-                           ...snapP.docs.map(d => ({...d, _col: 'professores'}))]
-            .filter(d => !!d.data().fotoPendente);
+        const snap = await db.collection('fotosPendentes').get();
+        const pendentes = snap.docs;
         if (!pendentes.length) { alert('Nenhuma foto pendente de aprovação.'); return; }
         const modal = document.createElement('div');
         modal.id = 'modal-aprova-fotos';
@@ -2081,11 +2078,12 @@ const auth = {
         const cards = pendentes.map(d => {
             const a = d.data();
             return `<div style="background:#1e293b;border-radius:14px;padding:16px;text-align:center;min-width:160px;">
-                <img src="${a.fotoPendente}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid #6366f1;margin-bottom:10px;">
-                <div style="font-size:0.75rem;font-weight:800;color:#e2e8f0;margin-bottom:10px;">${a.nome||'—'}</div>
+                <img src="${a.url}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid #6366f1;margin-bottom:10px;">
+                <div style="font-size:0.75rem;font-weight:800;color:#e2e8f0;margin-bottom:6px;">${a.nome||'—'}</div>
+                <div style="font-size:0.6rem;color:#64748b;margin-bottom:10px;">${a.colecao||'alunos'}</div>
                 <div style="display:flex;gap:6px;justify-content:center;">
-                    <button onclick="auth._aprovarFoto('${d.id}','${d._col}')" style="padding:8px 14px;background:#065f46;border:none;color:#6ee7b7;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">✅ Aprovar</button>
-                    <button onclick="auth._rejeitarFoto('${d.id}','${d._col}')" style="padding:8px 14px;background:#7f1d1d;border:none;color:#fca5a5;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">❌ Rejeitar</button>
+                    <button onclick="auth._aprovarFoto('${d.id}')" style="padding:8px 14px;background:#065f46;border:none;color:#6ee7b7;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">✅ Aprovar</button>
+                    <button onclick="auth._rejeitarFoto('${d.id}')" style="padding:8px 14px;background:#7f1d1d;border:none;color:#fca5a5;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">❌ Rejeitar</button>
                 </div>
             </div>`;
         }).join('');
@@ -2097,30 +2095,37 @@ const auth = {
         document.body.appendChild(modal);
     },
 
-    async _aprovarFoto(uid, colecao = 'alunos') {
-        const snap = await db.collection(colecao).doc(uid).get();
-        const url = snap.data()?.fotoPendente;
-        if (!url) return;
+    async _aprovarFoto(uid) {
+        const pendSnap = await db.collection('fotosPendentes').doc(uid).get();
+        const pend = pendSnap.data();
+        if (!pend?.url) return;
+        const colecao = pend.colecao || 'alunos';
+        // Copia foto para o caminho definitivo
         const ref = firebase.storage().ref().child(`fotos_perfil/${uid}.jpg`);
-        const blob = await (await fetch(url)).blob();
+        const blob = await (await fetch(pend.url)).blob();
         const upload = await ref.put(blob, { contentType: 'image/jpeg' });
         const urlFinal = await upload.ref.getDownloadURL();
-        await db.collection(colecao).doc(uid).update({
+        // Salva no documento do usuário
+        await db.collection(colecao).doc(uid).set({
             fotoPerfil: urlFinal,
-            fotoValidada: true,
-            fotoPendente: firebase.firestore.FieldValue.delete()
-        });
+            fotoValidada: true
+        }, { merge: true });
+        // Remove da fila de pendentes
+        await db.collection('fotosPendentes').doc(uid).delete();
         document.getElementById('modal-aprova-fotos')?.remove();
         this.abrirAprovacaoFotos().catch(() => alert('✅ Foto aprovada!'));
     },
 
-    async _rejeitarFoto(uid, colecao = 'alunos') {
+    async _rejeitarFoto(uid) {
         if (!confirm('Rejeitar esta foto? A pessoa terá que enviar outra.')) return;
-        await db.collection(colecao).doc(uid).update({
-            fotoPendente: firebase.firestore.FieldValue.delete(),
+        const pendSnap = await db.collection('fotosPendentes').doc(uid).get();
+        const colecao = pendSnap.data()?.colecao || 'alunos';
+        await db.collection('fotosPendentes').doc(uid).delete();
+        // Remove foto do documento do usuário também
+        await db.collection(colecao).doc(uid).set({
             fotoPerfil: firebase.firestore.FieldValue.delete(),
             fotoValidada: firebase.firestore.FieldValue.delete()
-        });
+        }, { merge: true });
         document.getElementById('modal-aprova-fotos')?.remove();
         alert('❌ Foto rejeitada. Será solicitado envio de nova foto.');
     },

@@ -1986,7 +1986,7 @@ const auth = {
             <div id="foto-obrig-preview" style="width:110px;height:110px;border-radius:50%;background:#1e293b;border:3px dashed #ef4444;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;overflow:hidden;cursor:pointer;" onclick="document.getElementById('foto-obrig-input').click()">
                 ${temFotoInvalida && fotoAtual ? `<img src="${fotoAtual}" style="width:100%;height:100%;object-fit:cover;">` : '<span>👤</span>'}
             </div>
-            <input type="file" id="foto-obrig-input" accept="image/*" capture="user" style="display:none" onchange="auth._onFotoObrigSelecionada(this)">
+            <input type="file" id="foto-obrig-input" accept="image/*" style="display:none" onchange="auth._onFotoObrigSelecionada(this)">
             <button onclick="document.getElementById('foto-obrig-input').click()" style="width:100%;padding:14px;background:#6366f1;color:#fff;border:none;border-radius:12px;font-size:0.85rem;font-weight:800;cursor:pointer;margin-bottom:10px;">📷 Escolher / Tirar Foto</button>
             <div id="foto-obrig-status" style="font-size:0.72rem;color:#94a3b8;min-height:18px;"></div>
         </div>`;

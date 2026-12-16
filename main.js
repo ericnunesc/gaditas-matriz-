@@ -1659,8 +1659,10 @@ const auth = {
         ui.showTab('tab-checkin');
         ui.renderCardContrato();
         // Exibe popup de foto obrigatória para aluno/professor sem foto
-        // Foto obrigatória: sem foto OU foto sem validação de rosto
-        if ((this.role === 'aluno' || this.role === 'professor') && (!this.currentUser?.fotoPerfil || !this.currentUser?.fotoValidada)) {
+        // Foto obrigatória: sem foto OU foto sem validação de rosto (aluno, professor ou promovido)
+        const _precisaFoto = (this.role === 'aluno' || this.role === 'professor' || this.eAluno) && (!this.currentUser?.fotoPerfil || !this.currentUser?.fotoValidada);
+        console.log('[FOTO] role='+this.role+' eAluno='+this.eAluno+' fotoPerfil='+!!this.currentUser?.fotoPerfil+' fotoValidada='+!!this.currentUser?.fotoValidada+' bloqueando='+_precisaFoto);
+        if (_precisaFoto) {
             setTimeout(() => auth._pedirFotoObrigatoria(), 500);
         }
         // Exibe popup de contrato para aluno que ainda não assinou (só depois da foto validada)

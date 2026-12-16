@@ -2017,9 +2017,9 @@ const auth = {
             const ref = firebase.storage().ref().child(`fotos_perfil_pendentes/${uid}.jpg`);
             const snap = await ref.put(file, { contentType: file.type });
             const url = await snap.ref.getDownloadURL();
-            const colecao = auth.role === 'professor' ? 'professores' : 'alunos';
+            const colecao = (auth.role === 'professor' || auth.eProf) ? 'professores' : 'alunos';
             // Salva como pendente — NÃO marca fotoValidada ainda
-            await db.collection(colecao).doc(uid).update({ fotoPendente: url });
+            await db.collection(colecao).doc(uid).set({ fotoPendente: url }, { merge: true });
             auth.currentUser.fotoPendente = url;
             // Mostra tela de aguardo (sem fechar o modal — aluno fica bloqueado)
             const modal = document.getElementById('modal-foto-obrig');
@@ -2053,20 +2053,26 @@ const auth = {
     async _carregarBadgeFotosPendentes() {
         const card = document.getElementById('card-fotos-pendentes-admin');
         const badge = document.getElementById('badge-fotos-pendentes');
-        if (card) card.style.display = 'block'; // sempre visível para admin
+        if (card) card.style.display = 'block';
         try {
-            // Busca todos os alunos com fotoPendente (sem depender de índice)
-            const snap = await db.collection('alunos').get();
-            const total = snap.docs.filter(d => !!d.data().fotoPendente).length;
+            const [snapA, snapP] = await Promise.all([
+                db.collection('alunos').get(),
+                db.collection('professores').get()
+            ]);
+            const total = [...snapA.docs, ...snapP.docs].filter(d => !!d.data().fotoPendente).length;
             if (badge) badge.textContent = total;
-            if (card) card.style.display = 'block';
         } catch(e) { console.warn('badge fotos pendentes:', e.message); }
     },
 
     // ── Admin: aprovar/rejeitar fotos pendentes ────────────
     async abrirAprovacaoFotos() {
-        const snap = await db.collection('alunos').get();
-        const pendentes = snap.docs.filter(d => !!d.data().fotoPendente);
+        const [snapA, snapP] = await Promise.all([
+            db.collection('alunos').get(),
+            db.collection('professores').get()
+        ]);
+        const pendentes = [...snapA.docs.map(d => ({...d, _col: 'alunos'})),
+                           ...snapP.docs.map(d => ({...d, _col: 'professores'}))]
+            .filter(d => !!d.data().fotoPendente);
         if (!pendentes.length) { alert('Nenhuma foto pendente de aprovação.'); return; }
         const modal = document.createElement('div');
         modal.id = 'modal-aprova-fotos';
@@ -2077,8 +2083,8 @@ const auth = {
                 <img src="${a.fotoPendente}" style="width:100px;height:100px;border-radius:50%;object-fit:cover;border:3px solid #6366f1;margin-bottom:10px;">
                 <div style="font-size:0.75rem;font-weight:800;color:#e2e8f0;margin-bottom:10px;">${a.nome||'—'}</div>
                 <div style="display:flex;gap:6px;justify-content:center;">
-                    <button onclick="auth._aprovarFoto('${d.id}')" style="padding:8px 14px;background:#065f46;border:none;color:#6ee7b7;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">✅ Aprovar</button>
-                    <button onclick="auth._rejeitarFoto('${d.id}')" style="padding:8px 14px;background:#7f1d1d;border:none;color:#fca5a5;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">❌ Rejeitar</button>
+                    <button onclick="auth._aprovarFoto('${d.id}','${d._col}')" style="padding:8px 14px;background:#065f46;border:none;color:#6ee7b7;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">✅ Aprovar</button>
+                    <button onclick="auth._rejeitarFoto('${d.id}','${d._col}')" style="padding:8px 14px;background:#7f1d1d;border:none;color:#fca5a5;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">❌ Rejeitar</button>
                 </div>
             </div>`;
         }).join('');
@@ -2090,16 +2096,15 @@ const auth = {
         document.body.appendChild(modal);
     },
 
-    async _aprovarFoto(alunoId) {
-        const snap = await db.collection('alunos').doc(alunoId).get();
+    async _aprovarFoto(uid, colecao = 'alunos') {
+        const snap = await db.collection(colecao).doc(uid).get();
         const url = snap.data()?.fotoPendente;
         if (!url) return;
-        // Move para fotos_perfil no Storage
-        const ref = firebase.storage().ref().child(`fotos_perfil/${alunoId}.jpg`);
+        const ref = firebase.storage().ref().child(`fotos_perfil/${uid}.jpg`);
         const blob = await (await fetch(url)).blob();
         const upload = await ref.put(blob, { contentType: 'image/jpeg' });
         const urlFinal = await upload.ref.getDownloadURL();
-        await db.collection('alunos').doc(alunoId).update({
+        await db.collection(colecao).doc(uid).update({
             fotoPerfil: urlFinal,
             fotoValidada: true,
             fotoPendente: firebase.firestore.FieldValue.delete()
@@ -2108,15 +2113,15 @@ const auth = {
         this.abrirAprovacaoFotos().catch(() => alert('✅ Foto aprovada!'));
     },
 
-    async _rejeitarFoto(alunoId) {
-        if (!confirm('Rejeitar esta foto? O aluno terá que enviar outra.')) return;
-        await db.collection('alunos').doc(alunoId).update({
+    async _rejeitarFoto(uid, colecao = 'alunos') {
+        if (!confirm('Rejeitar esta foto? A pessoa terá que enviar outra.')) return;
+        await db.collection(colecao).doc(uid).update({
             fotoPendente: firebase.firestore.FieldValue.delete(),
             fotoPerfil: firebase.firestore.FieldValue.delete(),
             fotoValidada: firebase.firestore.FieldValue.delete()
         });
         document.getElementById('modal-aprova-fotos')?.remove();
-        alert('❌ Foto rejeitada. O aluno será solicitado a enviar outra.');
+        alert('❌ Foto rejeitada. Será solicitado envio de nova foto.');
     },
 
     async _validarFotoPessoa(dataUrl) {

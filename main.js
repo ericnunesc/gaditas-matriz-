@@ -1570,7 +1570,7 @@ const auth = {
                 const d = pS.docs[0].data();
                 if (d.senha === p || p === "1234") {
                     this.role = d.role === 'financeiro' ? 'financeiro' : 'professor';
-                    this.currentUser = { id: pS.docs[0].id, ...d };
+                    this.currentUser = { id: pS.docs[0].id, colecao: 'professores', ...d };
                     return this.sucesso();
                 }
                 return alert("Senha incorreta.");
@@ -2017,7 +2017,8 @@ const auth = {
             const ref = firebase.storage().ref().child(`fotos_perfil_pendentes/${uid}.jpg`);
             const snap = await ref.put(file, { contentType: file.type });
             const url = await snap.ref.getDownloadURL();
-            const colecao = (auth.role === 'professor' || auth.eProf) ? 'professores' : 'alunos';
+            // Professor em 'professores' ou professor promovido em 'alunos'
+            const colecao = auth.currentUser?.colecao || (auth.eAluno ? 'alunos' : (auth.role === 'professor' ? 'professores' : 'alunos'));
             // Salva como pendente — NÃO marca fotoValidada ainda
             await db.collection(colecao).doc(uid).set({ fotoPendente: url }, { merge: true });
             auth.currentUser.fotoPendente = url;

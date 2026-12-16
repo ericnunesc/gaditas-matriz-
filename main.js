@@ -9732,8 +9732,11 @@ Ele voltará a ser aluno normal.`)) return;
     },
 
     async _removerFotoAluno(alunoId) {
-        if (!confirm('Remover a foto deste aluno?')) return;
-        await db.collection('alunos').doc(alunoId).update({ fotoPerfil: firebase.firestore.FieldValue.delete() });
+        if (!confirm('Remover a foto deste aluno? Na próxima entrada ele será solicitado a enviar uma nova.')) return;
+        await db.collection('alunos').doc(alunoId).update({
+            fotoPerfil: firebase.firestore.FieldValue.delete(),
+            fotoValidada: firebase.firestore.FieldValue.delete()
+        });
         document.getElementById('modal-foto-aluno')?.remove();
         academia.buscarAlunos();
     },

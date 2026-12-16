@@ -1962,7 +1962,7 @@ const auth = {
     async _verificarFotoObrigatoria() {
         const ehAlunoOuProf = this.role === 'aluno' || this.role === 'professor' || this.eAluno;
         if (!ehAlunoOuProf) return;
-        if (this.currentUser?.fotoValidada) return; // já aprovada, ok
+        if (this.currentUser?.fotoValidada && this.currentUser?.fotoPerfil) return; // foto ok
         // Verifica se há foto aguardando aprovação
         const uid = this.currentUser?.id;
         if (uid) {

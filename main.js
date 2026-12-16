@@ -1659,11 +1659,12 @@ const auth = {
         ui.showTab('tab-checkin');
         ui.renderCardContrato();
         // Exibe popup de foto obrigatória para aluno/professor sem foto
-        if ((this.role === 'aluno' || this.role === 'professor') && !this.currentUser?.fotoPerfil) {
+        // Foto obrigatória: sem foto OU foto sem validação de rosto
+        if ((this.role === 'aluno' || this.role === 'professor') && (!this.currentUser?.fotoPerfil || !this.currentUser?.fotoValidada)) {
             setTimeout(() => auth._pedirFotoObrigatoria(), 500);
         }
-        // Exibe popup de contrato para aluno que ainda não assinou (só depois da foto)
-        if ((this.role === 'aluno' || this.role === 'professor') && !this.currentUser?.contrato?.assinaturaImg && this.currentUser?.fotoPerfil) {
+        // Exibe popup de contrato para aluno que ainda não assinou (só depois da foto validada)
+        if ((this.role === 'aluno' || this.role === 'professor') && !this.currentUser?.contrato?.assinaturaImg && this.currentUser?.fotoValidada) {
             setTimeout(() => { if (typeof contrato !== 'undefined') contrato.abrir(); }, 800);
         }
         academia.carregarGradeFirebase();
@@ -1961,15 +1962,17 @@ const auth = {
     _pedirFotoObrigatoria() {
         if (document.getElementById('modal-foto-obrig')) return;
         const modal = document.createElement('div');
+        const temFotoInvalida = !!auth.currentUser?.fotoPerfil;
+        const fotoAtual = auth.currentUser?.fotoPerfil || '';
         modal.id = 'modal-foto-obrig';
         modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.97);z-index:99999;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
         modal.innerHTML = `
         <div style="background:#0f172a;border:2px solid #6366f1;border-radius:20px;padding:28px 20px;max-width:380px;width:100%;text-align:center;">
             <div style="font-size:2.5rem;margin-bottom:12px;">📸</div>
-            <div style="font-size:1rem;font-weight:800;color:#e2e8f0;margin-bottom:8px;">Adicione sua foto de perfil</div>
-            <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:24px;line-height:1.5;">Para continuar usando o app, é necessário adicionar uma foto de perfil. Isso ajuda sua equipe a te identificar!</div>
-            <div id="foto-obrig-preview" style="width:110px;height:110px;border-radius:50%;background:#1e293b;border:3px dashed #475569;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;overflow:hidden;cursor:pointer;" onclick="document.getElementById('foto-obrig-input').click()">
-                <span>👤</span>
+            <div style="font-size:1rem;font-weight:800;color:#e2e8f0;margin-bottom:8px;">${temFotoInvalida ? '⚠️ Foto de perfil inválida' : 'Adicione sua foto de perfil'}</div>
+            <div style="font-size:0.78rem;color:#94a3b8;margin-bottom:24px;line-height:1.5;">${temFotoInvalida ? 'Sua foto atual não é uma foto de pessoa. Substitua por uma selfie ou foto com seu rosto visível.' : 'Envie uma selfie ou foto com seu rosto visível. Fotos de objetos não são aceitas.'}</div>
+            <div id="foto-obrig-preview" style="width:110px;height:110px;border-radius:50%;background:#1e293b;border:3px dashed #ef4444;margin:0 auto 20px;display:flex;align-items:center;justify-content:center;font-size:2.5rem;overflow:hidden;cursor:pointer;" onclick="document.getElementById('foto-obrig-input').click()">
+                ${temFotoInvalida && fotoAtual ? `<img src="${fotoAtual}" style="width:100%;height:100%;object-fit:cover;">` : '<span>👤</span>'}
             </div>
             <input type="file" id="foto-obrig-input" accept="image/*" capture="user" style="display:none" onchange="auth._onFotoObrigSelecionada(this)">
             <button onclick="document.getElementById('foto-obrig-input').click()" style="width:100%;padding:14px;background:#6366f1;color:#fff;border:none;border-radius:12px;font-size:0.85rem;font-weight:800;cursor:pointer;margin-bottom:10px;">📷 Escolher / Tirar Foto</button>
@@ -2014,8 +2017,9 @@ const auth = {
             const snap = await ref.put(file, { contentType: file.type });
             const url = await snap.ref.getDownloadURL();
             const colecao = auth.role === 'professor' ? 'professores' : 'alunos';
-            await db.collection(colecao).doc(uid).update({ fotoPerfil: url });
+            await db.collection(colecao).doc(uid).update({ fotoPerfil: url, fotoValidada: true });
             auth.currentUser.fotoPerfil = url;
+            auth.currentUser.fotoValidada = true;
             status.textContent = '✅ Foto salva!';
             setTimeout(() => {
                 const modal = document.getElementById('modal-foto-obrig');

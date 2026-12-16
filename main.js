@@ -1660,11 +1660,7 @@ const auth = {
         ui.renderCardContrato();
         // Exibe popup de foto obrigatória para aluno/professor sem foto
         // Foto obrigatória: sem foto OU foto sem validação de rosto (aluno, professor ou promovido)
-        const _precisaFoto = (this.role === 'aluno' || this.role === 'professor' || this.eAluno) && (!this.currentUser?.fotoPerfil || !this.currentUser?.fotoValidada);
-        console.log('[FOTO] role='+this.role+' eAluno='+this.eAluno+' fotoPerfil='+!!this.currentUser?.fotoPerfil+' fotoValidada='+!!this.currentUser?.fotoValidada+' bloqueando='+_precisaFoto);
-        if (_precisaFoto) {
-            setTimeout(() => auth._pedirFotoObrigatoria(), 500);
-        }
+        auth._verificarFotoObrigatoria();
         // Exibe popup de contrato para aluno que ainda não assinou (só depois da foto validada)
         if ((this.role === 'aluno' || this.role === 'professor') && !this.currentUser?.contrato?.assinaturaImg && this.currentUser?.fotoValidada) {
             setTimeout(() => { if (typeof contrato !== 'undefined') contrato.abrir(); }, 800);
@@ -1960,6 +1956,18 @@ const auth = {
         } catch(e) { console.warn('_renderFaixaHeader error:', e.message); }
     },
     _titularSessao: null,
+
+    _verificarFotoObrigatoria() {
+        const ehAlunoOuProf = this.role === 'aluno' || this.role === 'professor' || this.eAluno;
+        if (!ehAlunoOuProf) return;
+        const precisaFoto = !this.currentUser?.fotoPerfil || !this.currentUser?.fotoValidada;
+        console.warn('[FOTO] role='+this.role+' eAluno='+!!this.eAluno+' fotoPerfil='+!!this.currentUser?.fotoPerfil+' fotoValidada='+!!this.currentUser?.fotoValidada+' bloquear='+precisaFoto);
+        if (precisaFoto) {
+            // Tenta imediatamente e depois com delay (PWA cache pode atrasar render)
+            this._pedirFotoObrigatoria();
+            setTimeout(() => this._pedirFotoObrigatoria(), 1500);
+        }
+    },
 
     _pedirFotoObrigatoria() {
         if (document.getElementById('modal-foto-obrig')) return;
@@ -23847,7 +23855,10 @@ document.addEventListener('DOMContentLoaded', () => {
     auth.carregarMetasAulas();
 
     // Tenta restaurar sessão salva (evita login toda vez)
-    auth.restaurarSessao();
+    auth.restaurarSessao().then(() => {
+        // Garante verificação de foto mesmo com cache de PWA
+        setTimeout(() => { if (auth.currentUser) auth._verificarFotoObrigatoria(); }, 2000);
+    });
 });
 
 // ══════════════════════════════════════════════════════════

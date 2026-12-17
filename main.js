@@ -11845,7 +11845,7 @@ const profComms = {
         const fim = `${ano}-${String(mes+1).padStart(2,'0')}-${String(new Date(ano,mes+1,0).getDate()).padStart(2,'0')}`;
         const [snap, snapSubs] = await Promise.all([
             db.collection('convocacoes_prof').where('data','>=',ini).where('data','<=',fim).get(),
-            db.collection('substituicoes').where('dataInicio','<=',fim).where('status','==','ativo').get()
+            db.collection('substituicoes').where('status','==','ativo').get()
         ]);
 
         // Agrupa por data → lista de convocações

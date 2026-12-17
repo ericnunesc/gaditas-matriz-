@@ -24526,7 +24526,7 @@ const substituicaoProf = {
                 <div style="display:flex;gap:8px;margin-bottom:12px;">
                     <div style="flex:1;">
                         <div style="font-size:0.55rem;color:#64748b;margin-bottom:3px;">INÍCIO</div>
-                        <input id="ns-data-inicio" type="date" value="${hoje}" style="width:100%;padding:9px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:8px;font-size:0.75rem;box-sizing:border-box;" />
+                        <input id="ns-data-inicio" type="date" value="${hoje}" onchange="substituicaoProf._atualizarAvisosDispensa()" style="width:100%;padding:9px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:8px;font-size:0.75rem;box-sizing:border-box;" />
                     </div>
                     <div style="flex:1;">
                         <div style="font-size:0.55rem;color:#64748b;margin-bottom:3px;">FIM</div>
@@ -24535,6 +24535,7 @@ const substituicaoProf = {
                 </div>
                 <div style="font-size:0.6rem;color:#94a3b8;font-weight:700;margin-bottom:4px;">LISTA DE SUBSTITUTOS (ordem de prioridade — reinicia todo dia)</div>
                 <div id="ns-lista" style="margin-bottom:8px;"></div>
+                <div id="ns-dispensas-aviso" style="margin-bottom:8px;"></div>
                 <select id="ns-sel-prof" style="width:100%;padding:9px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:8px;font-size:0.78rem;margin-bottom:6px;">
                     <option value="">— Adicionar professor —</option>${opcoes}
                 </select>
@@ -24595,6 +24596,35 @@ const substituicaoProf = {
                 <span style="flex:1;font-size:0.65rem;color:#e2e8f0;margin:0 8px;">${p.profNome}</span>
                 <button onclick="substituicaoProf._removerDaLista(${i})" style="background:none;border:none;color:#f43f5e;cursor:pointer;font-size:0.7rem;">✕</button>
             </div>`).join('');
+        this._atualizarAvisosDispensa();
+    },
+
+    async _atualizarAvisosDispensa() {
+        const aviso = document.getElementById('ns-dispensas-aviso');
+        if (!aviso) return;
+        const dataInicio = document.getElementById('ns-data-inicio')?.value;
+        if (!dataInicio || !this._listaNova.length) { aviso.innerHTML = ''; return; }
+        try {
+            const mapa = await substituicaoProf._dispensasNaData ? substituicaoProf._dispensasNaData(dataInicio) : Promise.resolve({});
+            // usa a função do módulo de convocação
+            const snap = await db.collection('dispensas_prof').where('data','<=', dataInicio).get();
+            const mapaDisp = {};
+            snap.docs.forEach(d => {
+                const disp = d.data();
+                if (disp.dataFim && disp.dataFim < dataInicio) return;
+                mapaDisp[disp.profId] = disp;
+            });
+            let html = '';
+            this._listaNova.forEach(p => {
+                if (!mapaDisp[p.profId]) return;
+                const d = mapaDisp[p.profId];
+                html += `<div style="background:#3a1a00;border-left:3px solid #f59e0b;border-radius:6px;padding:7px 10px;margin-bottom:4px;">
+                    <div style="font-size:0.68rem;font-weight:700;color:#f59e0b;">⚠️ ${p.profNome} — com dispensa</div>
+                    <div style="font-size:0.6rem;color:#94a3b8;margin-top:2px;">${d.turma === 'todas' ? 'Todas as turmas' : (d.turma||'—')} · "${d.motivo||''}"</div>
+                </div>`;
+            });
+            aviso.innerHTML = html;
+        } catch(e) { aviso.innerHTML = ''; }
     },
 
     _removerDaLista(i) { this._listaNova.splice(i, 1); this._renderListaNova(); },

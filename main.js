@@ -24690,15 +24690,17 @@ const substituicaoProf = {
             status: 'pendente',
             criadoEm: firebase.firestore.FieldValue.serverTimestamp()
         });
-        let token = null;
+        // Registra na agenda como pendente para aparecer no calendário
         try {
-            const [snapP, snapA] = await Promise.all([
-                db.collection('professores').doc(prof.profId).get(),
-                db.collection('alunos').doc(prof.profId).get()
-            ]);
-            token = (snapP.exists ? snapP.data().fcmToken : null) || (snapA.exists ? snapA.data().fcmToken : null);
-        } catch(_) {}
-        auth._enviarPush(token, '🔄 Convite de Substituição', `${turma} · ${dataDaAula}`);
+            const snapP = await db.collection('professores').doc(prof.profId).get();
+            const snapA = await db.collection('alunos').doc(prof.profId).get();
+            const colecao = snapP.exists ? 'professores' : 'alunos';
+            const token = (snapP.exists ? snapP.data().fcmToken : null) || (snapA.exists ? snapA.data().fcmToken : null);
+            await db.collection('convocacoes_prof').add({ profId: prof.profId, profNome: prof.profNome, colecao, turma, data: dataDaAula, hora: '', dataExib: dataDaAula, mensagem: '🔄 Substituição', status: 'pendente', subId: subId || '', criadoEm: Date.now() });
+            auth._enviarPush(token, '🔄 Convite de Substituição', `${turma} · ${dataDaAula}`);
+        } catch(_) {
+            auth._enviarPush(null, '🔄 Convite de Substituição', `${turma} · ${dataDaAula}`);
+        }
     },
 
     // ── Admin: renotificar o professor atual da vez ────────
@@ -25000,12 +25002,25 @@ const substituicaoProf = {
         try {
             const profId = auth.currentUser.id;
             const profNome = auth.currentUser.nome;
+            const colecao = auth.currentUser?.colecao || (auth.eAluno ? 'alunos' : 'professores');
             const update = {};
             update[`coberturaDiaria.${dataDaAula}`] = { profId, profNome, pontoValidado: false };
             update[`convitesDiarios.${dataDaAula}.status`] = 'aceito';
             const batch = db.batch();
             batch.update(db.collection('notificacoes_substituicao').doc(notifId), { status: 'aceito' });
             if (subId) batch.update(db.collection('substituicoes').doc(subId), update);
+            // Atualiza agenda (convocacoes_prof): marca confirmado se já existe pendente, senão cria
+            try {
+                const convSnap = await db.collection('convocacoes_prof')
+                    .where('profId','==',profId).where('data','==',dataDaAula).where('subId','==',subId||'').get();
+                if (convSnap.empty) {
+                    let turmaLabel = '';
+                    try { if (subId) { const sd = await db.collection('substituicoes').doc(subId).get(); turmaLabel = sd.data()?.turmaLabel || ''; } } catch(_) {}
+                    batch.set(db.collection('convocacoes_prof').doc(), { profId, profNome, colecao, turma: turmaLabel, data: dataDaAula, hora: '', dataExib: dataDaAula, mensagem: '🔄 Substituição', status: 'confirmado', subId: subId || '', criadoEm: Date.now() });
+                } else {
+                    convSnap.docs.forEach(d => batch.update(d.ref, { status: 'confirmado' }));
+                }
+            } catch(_) {}
             await batch.commit();
             document.getElementById('modal-convite-sub')?.remove();
             alert(`✅ Convite aceito!\n\nFaça o check-in dos alunos e clique em "Validar Ponto" para registrar sua presença.`);

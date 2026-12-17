@@ -11938,11 +11938,31 @@ const profComms = {
     async _verDiaAgenda(iso, convsCached) {
         const det = document.getElementById('agenda-cal-detalhe');
         if (!det) return;
-        let convs = convsCached;
-        if (!convs) {
+        let convs = convsCached ? [...convsCached] : [];
+        if (!convsCached) {
             const snap = await db.collection('convocacoes_prof').where('data','==',iso).get();
             convs = snap.docs.map(d => d.data());
         }
+        // Complementa com substituicoes aceitas que ainda não estão em convocacoes_prof
+        try {
+            const snapSubs = await db.collection('substituicoes').where('status','==','ativo').get();
+            snapSubs.forEach(doc => {
+                const s = doc.data();
+                const cob = (s.coberturaDiaria || {})[iso];
+                if (cob) {
+                    const jaExiste = convs.some(c => c.profId === cob.profId && c.subId === doc.id);
+                    if (!jaExiste) convs.push({ profId: cob.profId, profNome: cob.profNome, turma: s.turmaLabel || '', data: iso, hora: '', status: 'confirmado', mensagem: '🔄 Substituição', subId: doc.id });
+                }
+                const conv = (s.convitesDiarios || {})[iso];
+                if (conv?.status === 'aguardando') {
+                    const prof = (s.lista || [])[conv.indexAtual || 0];
+                    if (prof) {
+                        const jaExiste = convs.some(c => c.profId === prof.profId && c.subId === doc.id);
+                        if (!jaExiste) convs.push({ profId: prof.profId, profNome: prof.profNome, turma: s.turmaLabel || '', data: iso, hora: '', status: 'pendente', mensagem: '🔄 Substituição (aguardando)', subId: doc.id });
+                    }
+                }
+            });
+        } catch(_) {}
         const [d, m, a] = [iso.slice(8,10), iso.slice(5,7), iso.slice(0,4)];
         const cores = { confirmado:'#10b981', pendente:'#f59e0b', recusado:'#ef4444' };
         const icons = { confirmado:'✅', pendente:'⏳', recusado:'❌' };

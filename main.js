@@ -24504,8 +24504,30 @@ const substituicaoProf = {
                         <button onclick="substituicaoProf._reenviarHoje('${doc.id}')" style="background:#7c2d12;border:1px solid #f97316;color:#fb923c;padding:2px 8px;border-radius:5px;font-size:0.55rem;font-weight:800;cursor:pointer;">🔄 Re-enviar</button>
                     </div>`;
                 } else if (hoje >= s.dataInicio && hoje <= s.dataFim) {
-                    statusHojeHtml = `<div style="background:#1e1b4b;border:1px solid #6366f1;border-radius:6px;padding:5px 8px;font-size:0.6rem;color:#818cf8;margin-bottom:6px;">🔄 Hoje: aguardando disparar convite</div>`;
+                    statusHojeHtml = `<div style="background:#1e1b4b;border:1px solid #6366f1;border-radius:6px;padding:5px 8px;font-size:0.6rem;color:#818cf8;margin-bottom:6px;display:flex;justify-content:space-between;align-items:center;">
+                        <span>🔄 Hoje: aguardando disparar convite</span>
+                        <button onclick="substituicaoProf._marcarCoberturaManual('${doc.id}','${hoje}')" style="background:#1e3a8a;border:1px solid #3b82f6;color:#93c5fd;padding:2px 8px;border-radius:5px;font-size:0.55rem;font-weight:800;cursor:pointer;white-space:nowrap;">✅ Marcar</button>
+                    </div>`;
                 }
+                // Dias passados sem cobertura — botão para marcar manualmente
+                const diasPassados = [];
+                if (s.dataInicio && s.dataFim) {
+                    let d = new Date(s.dataInicio + 'T12:00:00');
+                    const fim2 = new Date(hoje + 'T12:00:00');
+                    fim2.setDate(fim2.getDate() - 1); // até ontem
+                    while (d <= fim2) {
+                        const iso = d.toISOString().slice(0,10);
+                        if (iso >= s.dataInicio && !(s.coberturaDiaria||{})[iso]) {
+                            diasPassados.push(iso);
+                        }
+                        d.setDate(d.getDate() + 1);
+                    }
+                }
+                const diasPassadosHtml = diasPassados.map(iso => `
+                    <div style="background:#1a1a2e;border:1px solid #334155;border-radius:6px;padding:5px 8px;font-size:0.6rem;color:#64748b;margin-bottom:4px;display:flex;justify-content:space-between;align-items:center;">
+                        <span>📅 ${iso}: sem cobertura registrada</span>
+                        <button onclick="substituicaoProf._marcarCoberturaManual('${doc.id}','${iso}')" style="background:#1e3a8a;border:1px solid #3b82f6;color:#93c5fd;padding:2px 8px;border-radius:5px;font-size:0.55rem;font-weight:800;cursor:pointer;white-space:nowrap;">✅ Marcar</button>
+                    </div>`).join('');
                 html += `
                 <div style="background:#0f172a;border:1px solid #1e293b;border-radius:12px;padding:12px;margin-bottom:10px;">
                     <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;margin-bottom:6px;">
@@ -24516,6 +24538,7 @@ const substituicaoProf = {
                         <span style="font-size:0.55rem;font-weight:800;color:#818cf8;white-space:nowrap;">🔄 Ativo</span>
                     </div>
                     ${statusHojeHtml}
+                    ${diasPassadosHtml}
                     <div style="font-size:0.58rem;color:#475569;margin-bottom:8px;">Lista: ${listaHtml || '—'}</div>
                     <div style="display:flex;gap:6px;">
                         <button onclick="substituicaoProf._editarSubstituicao('${doc.id}')" style="flex:1;padding:5px;background:#0f172a;border:1px solid #6366f1;color:#818cf8;border-radius:7px;font-size:0.6rem;font-weight:700;cursor:pointer;">✏️ Editar</button>
@@ -24750,6 +24773,31 @@ const substituicaoProf = {
     },
 
     // ── Admin: re-enviar convites do dia (abre modal para editar lista) ─
+    async _marcarCoberturaManual(subId, data) {
+        const subDoc = await db.collection('substituicoes').doc(subId).get();
+        if (!subDoc.exists) return;
+        const sub = subDoc.data();
+        const lista = sub.lista || [];
+        if (!lista.length) { alert('Nenhum professor na lista.'); return; }
+        const opcoes = lista.map((p, i) => `${i+1}º ${p.profNome}`).join('\n');
+        const escolha = prompt(`Quem deu a aula em ${data}?\n\n${opcoes}\n\nDigite o número (1-${lista.length}):`);
+        if (!escolha) return;
+        const idx = parseInt(escolha) - 1;
+        if (isNaN(idx) || idx < 0 || idx >= lista.length) { alert('Opção inválida.'); return; }
+        const prof = lista[idx];
+        const update = {};
+        update[`coberturaDiaria.${data}`] = { profId: prof.profId, profNome: prof.profNome, pontoValidado: true, marcadoManual: true };
+        await db.collection('substituicoes').doc(subId).update(update);
+        // Registra na agenda
+        try {
+            const snapP = await db.collection('professores').doc(prof.profId).get();
+            const colecao = snapP.exists ? 'professores' : 'alunos';
+            await db.collection('convocacoes_prof').add({ profId: prof.profId, profNome: prof.profNome, colecao, turma: sub.turmaLabel || '', data, hora: '', dataExib: data, mensagem: '🔄 Substituição (marcado pelo admin)', status: 'confirmado', subId, criadoEm: Date.now() });
+        } catch(_) {}
+        alert(`✅ Cobertura registrada: ${prof.profNome} em ${data}`);
+        await this._carregarLista();
+    },
+
     async _reenviarHoje(subId) {
         const subDoc = await db.collection('substituicoes').doc(subId).get();
         if (!subDoc.exists) return;

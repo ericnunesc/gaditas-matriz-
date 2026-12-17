@@ -11843,7 +11843,10 @@ const profComms = {
         const ano = ref.getFullYear(), mes = ref.getMonth();
         const ini = `${ano}-${String(mes+1).padStart(2,'0')}-01`;
         const fim = `${ano}-${String(mes+1).padStart(2,'0')}-${String(new Date(ano,mes+1,0).getDate()).padStart(2,'0')}`;
-        const snap = await db.collection('convocacoes_prof').where('data','>=',ini).where('data','<=',fim).get();
+        const [snap, snapSubs] = await Promise.all([
+            db.collection('convocacoes_prof').where('data','>=',ini).where('data','<=',fim).get(),
+            db.collection('substituicoes').where('dataInicio','<=',fim).where('status','==','ativo').get()
+        ]);
 
         // Agrupa por data → lista de convocações
         const porData = {};
@@ -11851,6 +11854,34 @@ const profComms = {
             const d = doc.data();
             if (!porData[d.data]) porData[d.data] = [];
             porData[d.data].push(d);
+        });
+        // Inclui substituições aceitas (coberturaDiaria) que ainda não estão em convocacoes_prof
+        snapSubs.forEach(doc => {
+            const s = doc.data();
+            const cob = s.coberturaDiaria || {};
+            Object.entries(cob).forEach(([data, info]) => {
+                if (data < ini || data > fim) return;
+                // Evita duplicar se já existe entrada de convocacoes_prof com mesmo profId+data+subId
+                const jaExiste = (porData[data] || []).some(c => c.profId === info.profId && c.subId === doc.id);
+                if (!jaExiste) {
+                    if (!porData[data]) porData[data] = [];
+                    porData[data].push({ profId: info.profId, profNome: info.profNome, turma: s.turmaLabel || '', data, hora: '', status: 'confirmado', mensagem: '🔄 Substituição', subId: doc.id });
+                }
+            });
+            // Convites pendentes do dia (ainda não aceitos)
+            const convDiarios = s.convitesDiarios || {};
+            Object.entries(convDiarios).forEach(([data, conv]) => {
+                if (data < ini || data > fim) return;
+                if (conv.status !== 'aguardando') return;
+                const idx = conv.indexAtual || 0;
+                const prof = (s.lista || [])[idx];
+                if (!prof) return;
+                const jaExiste = (porData[data] || []).some(c => c.profId === prof.profId && c.subId === doc.id);
+                if (!jaExiste) {
+                    if (!porData[data]) porData[data] = [];
+                    porData[data].push({ profId: prof.profId, profNome: prof.profNome, turma: s.turmaLabel || '', data, hora: '', status: 'pendente', mensagem: '🔄 Substituição (aguardando)', subId: doc.id });
+                }
+            });
         });
 
         const nomesMes = ['Janeiro','Fevereiro','Março','Abril','Maio','Junho','Julho','Agosto','Setembro','Outubro','Novembro','Dezembro'];

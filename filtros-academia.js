@@ -608,6 +608,15 @@ const GaditasFiltros = {
         }
     },
 
+    // Botão extra configurado pelo admin (Configurações → Botão extra no financeiro)
+    _htmlLinkExtraFin() {
+        const cfg = auth.adminCreds?.linkExtraFin;
+        if (!cfg?.ativo || !cfg?.texto || !cfg?.url) return '';
+        const emailAluno = (auth.currentUser?.email || '').trim().toLowerCase();
+        if (cfg.alvo === 'individual' && (cfg.email || '').trim().toLowerCase() !== emailAluno) return '';
+        return `<a href="${cfg.url}" target="_blank" rel="noopener" style="display:block; width:100%; text-align:center; padding:13px; background:#1e293b; border:1px solid #3b82f6; color:#60a5fa; border-radius:14px; font-size:0.75rem; font-weight:700; letter-spacing:0.3px; text-decoration:none; box-sizing:border-box; margin-bottom:10px;"><i class="fas fa-external-link-alt" style="margin-right:6px;"></i>${cfg.texto}</a>`;
+    },
+
     async carregarDadosFinanceirosReal() {
         const conteudo = document.getElementById('financeiro-conteudo');
         if (!conteudo) return;
@@ -622,7 +631,7 @@ const GaditasFiltros = {
             if (!dadosCliente.data || dadosCliente.data.length === 0) {
                 if(document.getElementById('financeiro-loading')) document.getElementById('financeiro-loading').classList.add('hidden'); 
                 conteudo.classList.remove('hidden');
-                conteudo.innerHTML = `<p style="text-align:center; color:var(--text-secondary); font-size:0.8rem; padding:15px;"><i class="fas fa-user-slash" style="color:#f59e0b; display:block; font-size:1.5rem; margin-bottom:8px;"></i>${i18n.t('fin_not_found')}</p>`;
+                conteudo.innerHTML = `<p style="text-align:center; color:var(--text-secondary); font-size:0.8rem; padding:15px;"><i class="fas fa-user-slash" style="color:#f59e0b; display:block; font-size:1.5rem; margin-bottom:8px;"></i>${i18n.t('fin_not_found')}</p>` + this._htmlLinkExtraFin();
                 return;
             }
 
@@ -651,6 +660,7 @@ const GaditasFiltros = {
                         <div style="font-size:1.1rem; font-weight:800; color:white;">${i18n.t('fin_uptodate')}</div>
                         <div style="font-size:0.72rem; color:#6ee7b7; margin-top:6px; font-weight:500;">${i18n.t('fin_keep_going')}</div>
                     </div>
+                    ${this._htmlLinkExtraFin()}
                     <button onclick="GaditasFiltros.carregarHistoricoPagamentos()" style="width:100%; padding:13px; background:#1e293b; border:1px solid #334155; color:#94a3b8; border-radius:14px; font-size:0.75rem; font-weight:700; cursor:pointer; letter-spacing:0.3px;">
                         <i class="fas fa-history" style="margin-right:6px;"></i>${i18n.t('fin_view_history')}
                     </button>`;
@@ -722,13 +732,7 @@ const GaditasFiltros = {
                             <button onclick="GaditasFiltros.gerarPixReal('${cobranca.id}')" style="flex:1; background:#10b981; border:none; padding:12px; color:white; font-weight:800; border-radius:12px; font-size:0.72rem; cursor:pointer; letter-spacing:0.3px;"><i class="fas fa-qrcode" style="margin-right:5px;"></i>PIX</button>
                             <button onclick="GaditasFiltros.abrirFormularioCartaoReal('${cobranca.id}')" style="flex:1; background:#3b82f6; border:none; padding:12px; color:white; font-weight:800; border-radius:12px; font-size:0.72rem; cursor:pointer; letter-spacing:0.3px;"><i class="fas fa-credit-card" style="margin-right:5px;"></i>${i18n.t('fin_card')}</button>
                         </div>
-                        ${(() => {
-                            const cfg = auth.adminCreds?.linkExtraFin;
-                            if (!cfg?.ativo || !cfg?.texto || !cfg?.url) return '';
-                            const emailAluno = (auth.currentUser?.email || '').toLowerCase();
-                            if (cfg.alvo === 'individual' && cfg.email && cfg.email !== emailAluno) return '';
-                            return `<div style="padding:0 14px 14px;"><a href="${cfg.url}" target="_blank" rel="noopener" style="display:block; width:100%; text-align:center; padding:10px; background:#1e293b; border:1px solid #334155; color:#94a3b8; border-radius:12px; font-size:0.68rem; font-weight:700; cursor:pointer; letter-spacing:0.3px; text-decoration:none; box-sizing:border-box;"><i class="fas fa-external-link-alt" style="margin-right:5px;"></i>${cfg.texto}</a></div>`;
-                        })()}
+                        <div style="height:6px;"></div>
                     </div>`;
                 } else {
                     // Fatura secundária (próxima, dentro de 10 dias) — sem destaque, sem botões de pagamento
@@ -752,7 +756,7 @@ const GaditasFiltros = {
             }
             
             this.statusBloqueado = algumBloqueioAtivo;
-            htmlFaturas += `
+            htmlFaturas += this._htmlLinkExtraFin() + `
                 <button onclick="GaditasFiltros.carregarHistoricoPagamentos()" style="width:100%; padding:13px; background:#1e293b; border:1px solid #334155; color:#94a3b8; border-radius:14px; font-size:0.75rem; font-weight:700; cursor:pointer; letter-spacing:0.3px;">
                     <i class="fas fa-history" style="margin-right:6px;"></i>${i18n.t('fin_view_history')}
                 </button>`;

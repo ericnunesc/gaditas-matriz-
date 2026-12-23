@@ -593,7 +593,7 @@ const i18n = {
             'adm_rel_all_months': '📅 Todos os meses', 'adm_rel_select_filter': 'Selecione um filtro acima.',
             // Loja
             'adm_store_title': 'LOJA', 'adm_my_orders_btn': 'MEUS PEDIDOS',
-            'adm_storefront': '🛒 VITRINE', 'adm_manage_store': '⚙️ GERENCIAR',
+            'adm_storefront': '🛒 VITRINE', 'adm_manage_store': '💰 VENDAS',
             'adm_manage_store_title': '⚙️ GERENCIAR LOJA', 'adm_add_product': '+ PRODUTO',
             'adm_products_tab': '📦 PRODUTOS', 'adm_orders_tab': '🛍️ PEDIDOS',
             'adm_my_orders_section': '📦 MEUS PEDIDOS',
@@ -981,7 +981,7 @@ const i18n = {
             'adm_rel_all_months': '📅 All months', 'adm_rel_select_filter': 'Select a filter above.',
             // Store
             'adm_store_title': 'STORE', 'adm_my_orders_btn': 'MY ORDERS',
-            'adm_storefront': '🛒 STOREFRONT', 'adm_manage_store': '⚙️ MANAGE',
+            'adm_storefront': '🛒 STOREFRONT', 'adm_manage_store': '💰 SALES',
             'adm_manage_store_title': '⚙️ MANAGE STORE', 'adm_add_product': '+ PRODUCT',
             'adm_products_tab': '📦 PRODUCTS', 'adm_orders_tab': '🛍️ ORDERS',
             'adm_my_orders_section': '📦 MY ORDERS',
@@ -1369,7 +1369,7 @@ const i18n = {
             'adm_rel_all_months': '📅 Todos los meses', 'adm_rel_select_filter': 'Selecciona un filtro arriba.',
             // Tienda
             'adm_store_title': 'TIENDA', 'adm_my_orders_btn': 'MIS PEDIDOS',
-            'adm_storefront': '🛒 VITRINA', 'adm_manage_store': '⚙️ GESTIONAR',
+            'adm_storefront': '🛒 VITRINA', 'adm_manage_store': '💰 VENTAS',
             'adm_manage_store_title': '⚙️ GESTIONAR TIENDA', 'adm_add_product': '+ PRODUCTO',
             'adm_products_tab': '📦 PRODUCTOS', 'adm_orders_tab': '🛍️ PEDIDOS',
             'adm_my_orders_section': '📦 MIS PEDIDOS',
@@ -1731,6 +1731,7 @@ const auth = {
         academia._carregarBadgeDepoimentos();
         // Badge de fotos pendentes (só admin)
         if (this.role === 'admin') auth._carregarBadgeFotosPendentes();
+        if (this.role === 'admin') loja._carregarCardPedidosPendentesAdmin();
         // Badge e painel de solicitações de avaliação física (admin/professor)
         if (this.role === 'admin' || this.role === 'professor') avaliacaoFisica.iniciarListenerSolicitacoes();
 
@@ -1889,7 +1890,7 @@ const auth = {
             if (this.currentUser?.id) {
                 if (this.role === 'admin') {
                     // Admin salva em configuracoes/admin_config
-                    await db.collection('configuracoes').doc('admin_config').set({ fcmToken: token }, { merge: true });
+                    await db.collection('configuracoes').doc('admin_config').set({ fcmToken: token, fcmTokens: firebase.firestore.FieldValue.arrayUnion(token) }, { merge: true });
                 } else {
                     const colecao = this.role === 'professor' ? 'professores' : 'alunos';
                     await db.collection(colecao).doc(this.currentUser.id).update({ fcmToken: token });
@@ -9273,6 +9274,15 @@ Ele voltará a ser aluno normal.`)) return;
                     </div>`;
                 return;
             }
+            await Promise.all(docs.map(async s => {
+                let tel = await loja._telefoneDe(s.alunoId);
+                if (!tel && s.alunoEmail) {
+                    const q = await db.collection('alunos').where('email', '==', s.alunoEmail).limit(1).get();
+                    if (!q.empty) tel = q.docs[0].data().telefone || '';
+                }
+                const nome = String(s.alunoNome || '').split(' ')[0];
+                s.zap = loja._linkWhats(tel, `Olá ${nome}, tudo bem? Aqui é da Gaditas Academy. Recebi seu pedido de trancamento da matrícula. Antes de processar, queria entender o motivo. Pode me contar? OSS 🥋`);
+            }));
             container.innerHTML = `
                 <div style="background:#0c1a2e; border:1px solid #1d4ed855; border-radius:12px; padding:14px; margin-bottom:14px;">
                     <div style="font-size:0.65rem; font-weight:800; color:#60a5fa; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
@@ -9288,6 +9298,9 @@ Ele voltará a ser aluno normal.`)) return;
                                 </div>
                                 <button onclick="academia._cancelarSolicitacaoTrancamento('${s.id}')" style="background:#1e293b; border:1px solid #334155; color:#64748b; padding:4px 10px; border-radius:6px; font-size:0.6rem; font-weight:700; cursor:pointer;">✕ Ignorar</button>
                             </div>
+                            ${s.zap
+                                ? `<a href="${s.zap}" target="_blank" rel="noopener" style="display:block; text-align:center; padding:9px; background:#25D366; color:#000; border-radius:8px; font-size:0.68rem; font-weight:800; text-decoration:none; margin-bottom:8px;">📱 PERGUNTAR O MOTIVO NO WHATSAPP</a>`
+                                : `<div style="font-size:0.6rem; color:#f59e0b; margin-bottom:8px;">📵 Aluno sem telefone no cadastro</div>`}
                             <button onclick="academia.processarTrancamento('${s.id}','${(s.alunoEmail||'').replace(/'/g,"\\'")}','${(s.alunoNome||'').replace(/'/g,"\\'")}','${s.alunoId||''}')" style="width:100%; padding:9px; background:#1d4ed8; border:none; color:white; border-radius:8px; font-size:0.68rem; font-weight:800; cursor:pointer;">
                                 🔒 PROCESSAR TRANCAMENTO
                             </button>
@@ -12785,7 +12798,7 @@ const ui = {
         if(id === 'tab-checkin') { if(auth.role === 'admin') academia.renderDashboardGrid(); else academia.renderDashboardAluno(); academia.renderStoriesBar(); academia.renderRanking(); this.atualizarTurmasDinamicas(); academia.renderCheckins(); this.renderPerfilAluno(); this.renderCardContrato(); academia.carregarConquistas(); academia.carregarBibliotecaTecnica(); academia.carregarMeusCheckinsPendentes(); if(auth.role === 'professor' || auth.role === 'admin') { academia.renderPlanoAulaProf(); academia.renderChamadaProf(); perguntas.renderPainelProfessor(); } if(auth.role === 'admin') { planoCal._planos = null; planoCal.render(); } if(auth.role === 'admin') { academia.renderPresencaAdmin(); academia.renderPainelExperimentais(); pesquisas.renderPainelAdmin(); } if(auth.role === 'aluno') { perguntas.renderCardAluno(); pesquisas.renderCardAluno(); } }
         if(id === 'tab-relatorios') { if(auth.role === 'admin') { academia.renderDashboardAdmin(); academia.renderResumoFinanceiroMes(); avaliacaoFisica._garantirPainelSolicitacoes(); treinoPost.renderRadarSumidos(); treinoPost.renderAvaliacoesPainel(); boletim.renderPainelAdmin(); academia._carregarSolicitacoesTrancamento(); } academia.generarRelatorioGraduacao(); academia.calcularAnalyticsFrequencia(); }
         if(id === 'tab-horarios') { academia._modoEdicaoHorarios = false; academia.renderHorarios(); if(auth.role === 'professor') profComms.renderPainelDispensas(); }
-        if(id === 'tab-loja') { loja.renderVitrine(); if(auth.role === 'admin') { loja.mudarModoAdmin('vitrine'); loja.renderAdminLoja(); loja._carregarCardPedidosPendentesAdmin(); } }
+        if(id === 'tab-loja') { loja.renderVitrine(); if(auth.role === 'admin') { loja._abaAdminAtual = 'pedidos'; loja._filtroPedidos = 'receber'; loja.mudarModoAdmin('gerenciar'); loja._carregarCardPedidosPendentesAdmin(); } }
     },
     getCorFaixa(f) {
         if(!f) return "#fff";
@@ -19069,7 +19082,7 @@ const loja = {
     _produtoAtual: null,
     _variacaoAtual: null,
     _variacoesTemp: [],
-    _abaAdminAtual: 'prods',
+    _abaAdminAtual: 'pedidos',
 
     // ── VITRINE (alunos) ─────────────────────────────────
     async renderVitrine() {
@@ -19317,9 +19330,10 @@ const loja = {
     async _notificarAdminNovoPedido(produto, aluno, variacao) {
         try {
             const cfg = await db.collection('configuracoes').doc('admin_config').get();
-            const token = cfg.exists ? cfg.data().fcmToken : null;
+            const d = cfg.exists ? cfg.data() : {};
+            const tokens = [...new Set([...(d.fcmTokens || []), d.fcmToken].filter(Boolean))];
             const label = variacao ? `${produto} (${variacao})` : produto;
-            auth._enviarPush(token, '🛍️ Novo Pedido na Loja', `${aluno} pediu: ${label}`);
+            tokens.forEach(t => auth._enviarPush(t, '🛍️ Novo Pedido na Loja', `${aluno} pediu: ${label}`));
         } catch(_) {}
     },
 
@@ -19377,7 +19391,11 @@ const loja = {
             const statusCor   = { pendente:'#f59e0b', pago:'#3b82f6', entregue:'#10b981', cancelado:'#ef4444' };
             const statusLabel = { pendente:'⏳ Pendente', pago:'💳 Pago', entregue:'✅ Entregue', cancelado:'❌ Cancelado' };
             lista.innerHTML = snap.docs.map(d => {
-                const o = d.data(); const cor = statusCor[o.status]||'#64748b';
+                const o = this._normalizarPedido(d);
+                o.status = o.cancelado ? 'cancelado' : o.entregue ? (o.pago ? 'entregue' : 'entregueSemPagar') : o.pago ? 'pago' : 'pendente';
+                statusCor.entregueSemPagar = '#f59e0b';
+                statusLabel.entregueSemPagar = '📦 Entregue · falta pagar';
+                const cor = statusCor[o.status]||'#64748b';
                 return `
                     <div style="background:#0f172a; border:1px solid #334155; border-radius:10px; padding:12px; margin-bottom:8px;">
                         <div style="display:flex; justify-content:space-between; align-items:flex-start;">
@@ -19409,7 +19427,7 @@ const loja = {
             const snap = await db.collection('loja_pedidos')
                 .where('alunoId', '==', auth.currentUser.id).get();
             // Filtra client-side (evita índice composto)
-            const pendentes = snap.docs.filter(d => d.data().status === 'pendente').length;
+            const pendentes = snap.docs.map(d => this._normalizarPedido(d)).filter(o => !o.pago && !o.cancelado).length;
             const badge = document.getElementById('badge-meus-pedidos');
             if (badge && pendentes > 0) { badge.textContent = pendentes; badge.style.display = 'block'; }
         } catch(e) {}
@@ -19513,7 +19531,7 @@ const loja = {
         }
     },
 
-    _filtroPedidos: 'todos',
+    _filtroPedidos: 'receber',
 
     // Normaliza pedido para modelo unificado com flags pago/entregue/cancelado
     _normalizarPedido(d) {
@@ -19525,9 +19543,30 @@ const loja = {
         return o;
     },
 
+    _linkWhats(telefone, msg) {
+        let n = String(telefone || '').replace(/\D/g, '');
+        if (n.length < 10) return '';
+        if (!(n.startsWith('55') && n.length >= 12)) n = '55' + n;
+        return 'https://wa.me/' + n + '?text=' + encodeURIComponent(msg);
+    },
+
+    _telCache: {},
+    async _telefoneDe(pessoaId) {
+        if (!pessoaId) return '';
+        if (this._telCache[pessoaId] !== undefined) return this._telCache[pessoaId];
+        let tel = '';
+        try {
+            let doc = await db.collection('alunos').doc(pessoaId).get();
+            if (!doc.exists) doc = await db.collection('professores').doc(pessoaId).get();
+            if (doc.exists) tel = doc.data().telefone || '';
+        } catch(_) {}
+        this._telCache[pessoaId] = tel;
+        return tel;
+    },
+
     async renderPedidosAdmin(filtro) {
         if (filtro !== undefined) this._filtroPedidos = filtro;
-        const f = this._filtroPedidos || 'todos';
+        const f = this._filtroPedidos || 'receber';
         const container = document.getElementById('loja-admin-pedidos');
         if (!container) return;
         container.innerHTML = '<small style="color:#475569;font-size:0.65rem;">Carregando...</small>';
@@ -19537,92 +19576,95 @@ const loja = {
                 .map(d => this._normalizarPedido(d))
                 .sort((a, b) => (b.data||0) - (a.data||0));
 
-            // Categorias
-            const _pend = o => !o.pago && !o.entregue && !o.cancelado;
-            const _conc = o => o.pago && o.entregue && !o.cancelado;
-            const _parc = o => (o.pago || o.entregue) && !_conc(o) && !o.cancelado;
-            const _canc = o => o.cancelado;
-
-            const counts = {
-                todos: pedidos.length,
-                pendente: pedidos.filter(_pend).length,
-                andamento: pedidos.filter(_parc).length,
-                concluido: pedidos.filter(_conc).length,
-                cancelado: pedidos.filter(_canc).length,
+            const grupos = {
+                receber:   pedidos.filter(o => !o.cancelado && !o.pago),
+                entregar:  pedidos.filter(o => !o.cancelado && o.pago && !o.entregue),
+                concluido: pedidos.filter(o => !o.cancelado && o.pago && o.entregue),
+                cancelado: pedidos.filter(o => o.cancelado),
             };
+            this._atualizarBadgeLoja(grupos.receber.length);
 
-            const badge = document.getElementById('badge-pedidos-loja');
-            if (badge) { badge.textContent = counts.pendente; badge.style.display = counts.pendente > 0 ? 'block' : 'none'; }
+            const moeda = v => 'R$ ' + (v||0).toFixed(2).replace('.', ',');
+            const hoje = new Date();
+            const doMes = pedidos.filter(o => {
+                const d = new Date(o.data);
+                return !o.cancelado && d.getMonth() === hoje.getMonth() && d.getFullYear() === hoje.getFullYear();
+            });
+            const soma = lista => lista.reduce((t, o) => t + (o.preco||0), 0);
 
-            const filtrosCfg = [
-                { key:'todos',    label:'Todos',        cor:'#64748b' },
-                { key:'pendente', label:'Pendente',     cor:'#f59e0b' },
-                { key:'andamento',label:'Em andamento', cor:'#3b82f6' },
-                { key:'concluido',label:'Concluído',    cor:'#10b981' },
-                { key:'cancelado',label:'Cancelado',    cor:'#ef4444' },
+            const resumo = '<div style="display:flex;gap:8px;margin-bottom:12px;">'
+                + '<div style="flex:1;background:#064e3b55;border:1px solid #10b98155;border-radius:10px;padding:10px;">'
+                +   '<div style="font-size:0.55rem;color:#6ee7b7;font-weight:800;">PAGO NO MÊS</div>'
+                +   '<div style="font-size:1rem;font-weight:800;color:white;">' + moeda(soma(doMes.filter(o => o.pago))) + '</div></div>'
+                + '<div style="flex:1;background:#451a0355;border:1px solid #f59e0b55;border-radius:10px;padding:10px;">'
+                +   '<div style="font-size:0.55rem;color:#fbbf24;font-weight:800;">FALTA RECEBER</div>'
+                +   '<div style="font-size:1rem;font-weight:800;color:white;">' + moeda(soma(grupos.receber)) + '</div></div>'
+                + '</div>';
+
+            const abas = [
+                { key:'receber',   label:'💰 A receber',  cor:'#f59e0b' },
+                { key:'entregar',  label:'📦 A entregar', cor:'#3b82f6' },
+                { key:'concluido', label:'✅ Concluídos', cor:'#10b981' },
+                { key:'cancelado', label:'Cancelados',    cor:'#ef4444' },
             ];
+            const barra = '<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">' + abas.map(t => {
+                const ativo = f === t.key, n = grupos[t.key].length;
+                return '<button onclick="loja.renderPedidosAdmin(\'' + t.key + '\')" style="background:' + (ativo ? t.cor+'22' : '#0f172a')
+                    + ';border:1px solid ' + (ativo ? t.cor : '#334155') + ';color:' + (ativo ? t.cor : '#94a3b8')
+                    + ';padding:8px 12px;border-radius:20px;font-size:0.65rem;font-weight:800;cursor:pointer;">' + t.label + (n ? ' (' + n + ')' : '') + '</button>';
+            }).join('') + '</div>';
 
-            const barFiltros = `<div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px;">
-                ${filtrosCfg.map(ft => {
-                    const ativo = f === ft.key;
-                    const n = counts[ft.key] || 0;
-                    return `<button onclick="loja.renderPedidosAdmin('${ft.key}')"
-                        style="background:${ativo?ft.cor+'22':'#0f172a'};border:1px solid ${ativo?ft.cor:'#334155'};color:${ativo?ft.cor:'#64748b'};padding:5px 10px;border-radius:20px;font-size:0.6rem;font-weight:800;cursor:pointer;">
-                        ${ft.label}${n>0?' ('+n+')':''}
-                    </button>`;
-                }).join('')}
-            </div>`;
-
-            let filtrados;
-            if      (f==='pendente')  filtrados = pedidos.filter(_pend);
-            else if (f==='andamento') filtrados = pedidos.filter(_parc);
-            else if (f==='concluido') filtrados = pedidos.filter(_conc);
-            else if (f==='cancelado') filtrados = pedidos.filter(_canc);
-            else                      filtrados = pedidos;
-
-            if (filtrados.length === 0) {
-                container.innerHTML = barFiltros + '<div style="text-align:center;padding:20px;color:#475569;font-size:0.7rem;">Nenhum pedido nesta categoria.</div>';
+            const lista = grupos[f] || grupos.receber;
+            if (lista.length === 0) {
+                container.innerHTML = resumo + barra + '<div style="text-align:center;padding:20px;color:#475569;font-size:0.7rem;">Nenhum pedido aqui.</div>';
                 return;
             }
 
-            container.innerHTML = barFiltros + filtrados.map(o => {
+            const tels = await Promise.all(lista.map(o => this._telefoneDe(o.alunoId)));
+            const btnGrande = (acao, cor, texto) => '<button onclick="' + acao + '" style="width:100%;padding:11px;background:' + cor
+                + ';border:none;color:white;border-radius:8px;font-size:0.72rem;font-weight:800;cursor:pointer;margin-bottom:8px;">' + texto + '</button>';
+            const btnMini = (acao, cor, texto) => '<button onclick="' + acao + '" style="background:none;border:1px solid #334155;color:' + cor
+                + ';padding:6px 10px;border-radius:6px;font-size:0.58rem;font-weight:800;cursor:pointer;">' + texto + '</button>';
+
+            container.innerHTML = resumo + barra + lista.map((o, i) => {
                 const pid  = o.produtoId || '';
                 const vari = (o.variacao || '').replace(/'/g, "\\'");
                 const concluido = o.pago && o.entregue;
-                const bordaCor = o.cancelado ? '#ef4444' : concluido ? '#10b981' : o.pago || o.entregue ? '#3b82f6' : '#334155';
-                return `
-                    <div style="background:#0f172a;border:1px solid #1e293b;border-left:3px solid ${bordaCor};border-radius:10px;padding:12px;margin-bottom:8px;">
-                        <div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">
-                            <div style="flex:1;min-width:0;margin-right:8px;">
-                                <div style="font-size:0.75rem;font-weight:800;color:white;">${o.alunoNome}</div>
-                                <div style="font-size:0.65rem;color:#94a3b8;margin-top:2px;">${o.produtoNome}${o.variacao?' · '+o.variacao:''}</div>
-                                <div style="font-size:0.55rem;color:#64748b;margin-top:2px;">${new Date(o.data).toLocaleDateString('pt-BR')} · #${o.id.slice(-6).toUpperCase()}</div>
-                            </div>
-                            <div style="text-align:right;flex-shrink:0;">
-                                <div style="font-size:0.8rem;font-weight:800;color:#10b981;">R$ ${(o.preco||0).toFixed(2).replace('.',',')}</div>
-                            </div>
-                        </div>
-                        ${o.cancelado ? '' : `
-                        <div style="display:flex;gap:6px;flex-wrap:wrap;margin-bottom:8px;">
-                            <button onclick="loja.togglePagoPedido('${o.id}',${o.pago},'${pid}','${vari}')"
-                                style="flex:1;padding:7px 10px;border-radius:8px;font-size:0.65rem;font-weight:800;cursor:pointer;border:1px solid ${o.pago?'#3b82f6':'#334155'};background:${o.pago?'#1e3a8a':'#0f172a'};color:${o.pago?'#93c5fd':'#64748b'};">
-                                ${o.pago?'✓ PAGO':'○ MARCAR PAGO'}
-                            </button>
-                            <button onclick="loja.toggleEntregaPedido('${o.id}',${o.entregue})"
-                                style="flex:1;padding:7px 10px;border-radius:8px;font-size:0.65rem;font-weight:800;cursor:pointer;border:1px solid ${o.entregue?'#10b981':'#334155'};background:${o.entregue?'#064e3b':'#0f172a'};color:${o.entregue?'#10b981':'#64748b'};">
-                                ${o.entregue?'📦 ENTREGUE':'○ MARCAR ENTREGUE'}
-                            </button>
-                        </div>`}
-                        <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
-                            ${!o.cancelado && !concluido ? `<button onclick="loja.cancelarPedido('${o.id}',${o.pago},'${pid}','${vari}')" style="background:#ef444411;border:1px solid #ef444444;color:#ef4444;padding:5px 10px;border-radius:6px;font-size:0.58rem;font-weight:800;cursor:pointer;">✕ CANCELAR</button>` : ''}
-                            ${o.cancelado ? `<button onclick="loja.reativarPedido('${o.id}','${pid}','${vari}')" style="background:#3b82f622;border:1px solid #3b82f6;color:#93c5fd;padding:5px 10px;border-radius:6px;font-size:0.58rem;font-weight:800;cursor:pointer;">↩ REATIVAR</button>` : ''}
-                            ${concluido ? `<span style="font-size:0.6rem;color:#10b981;font-weight:800;">✅ Concluído</span>` : ''}
-                            <button onclick="loja.excluirPedido('${o.id}',${o.pago},${o.entregue},'${pid}','${vari}',${o.cancelado})" style="background:none;border:1px solid #475569;color:#64748b;padding:5px 8px;border-radius:6px;font-size:0.58rem;font-weight:800;cursor:pointer;margin-left:auto;">🗑</button>
-                        </div>
-                    </div>`;
+                const item = o.produtoNome + (o.variacao ? ' · ' + o.variacao : '');
+                const zap = this._linkWhats(tels[i], 'Olá ' + String(o.alunoNome||'').split(' ')[0] + ', tudo bem? Sobre o seu pedido na loja Gaditas: ' + item + ' (' + moeda(o.preco) + '). OSS 🥋');
+
+                const pagar    = "loja.togglePagoPedido('" + o.id + "'," + o.pago + ",'" + pid + "','" + vari + "')";
+                const entregar = "loja.toggleEntregaPedido('" + o.id + "'," + o.entregue + ")";
+
+                let principal = '';
+                if (!o.cancelado && !o.pago) principal = btnGrande(pagar, '#059669', '💰 RECEBI O PAGAMENTO');
+                else if (!o.cancelado && !o.entregue) principal = btnGrande(entregar, '#2563eb', '📦 ENTREGUEI');
+
+                let extras = '';
+                if (zap) extras += '<a href="' + zap + '" target="_blank" rel="noopener" style="background:#25D366;color:#000;padding:6px 10px;border-radius:6px;font-size:0.6rem;font-weight:800;text-decoration:none;">📱 WhatsApp</a>';
+                if (!o.cancelado && !o.pago && !o.entregue) extras += btnMini(entregar, '#94a3b8', 'Entreguei antes de receber');
+                if (!o.cancelado && o.pago) extras += btnMini(pagar, '#94a3b8', '↩ Desfazer pagamento');
+                if (!o.cancelado && o.entregue) extras += btnMini(entregar, '#94a3b8', '↩ Desfazer entrega');
+                if (!o.cancelado && !concluido) extras += btnMini("loja.cancelarPedido('" + o.id + "'," + o.pago + ",'" + pid + "','" + vari + "')", '#ef4444', '✕ Cancelar');
+                if (o.cancelado) extras += btnMini("loja.reativarPedido('" + o.id + "','" + pid + "','" + vari + "')", '#93c5fd', '↩ Reativar');
+                extras += btnMini("loja.excluirPedido('" + o.id + "'," + o.pago + "," + o.entregue + ",'" + pid + "','" + vari + "'," + o.cancelado + ")", '#64748b', '🗑');
+
+                return '<div style="background:#0f172a;border:1px solid #1e293b;border-radius:10px;padding:12px;margin-bottom:8px;">'
+                    + '<div style="display:flex;justify-content:space-between;align-items:flex-start;margin-bottom:10px;">'
+                    +   '<div style="flex:1;min-width:0;margin-right:8px;">'
+                    +     '<div style="font-size:0.78rem;font-weight:800;color:white;">' + o.alunoNome + '</div>'
+                    +     '<div style="font-size:0.68rem;color:#94a3b8;margin-top:2px;">' + item + '</div>'
+                    +     '<div style="font-size:0.55rem;color:#64748b;margin-top:2px;">' + new Date(o.data).toLocaleDateString('pt-BR') + ' · #' + o.id.slice(-6).toUpperCase()
+                    +       (o.entregue && !o.pago ? ' · <span style="color:#f59e0b;">já entregue</span>' : '') + '</div>'
+                    +   '</div>'
+                    +   '<div style="font-size:0.85rem;font-weight:800;color:#10b981;flex-shrink:0;">' + moeda(o.preco) + '</div>'
+                    + '</div>'
+                    + principal
+                    + '<div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">' + extras + '</div>'
+                    + '</div>';
             }).join('');
         } catch(e) {
-            container.innerHTML = `<small style="color:#ef4444;font-size:0.65rem;">Erro: ${e.message}</small>`;
+            container.innerHTML = '<small style="color:#ef4444;font-size:0.65rem;">Erro: ' + e.message + '</small>';
         }
     },
 
@@ -19681,51 +19723,32 @@ const loja = {
         } catch(e) { alert('Erro ao excluir: ' + e.message); }
     },
 
+    _atualizarBadgeLoja(n) {
+        const menu = document.getElementById('menu-loja');
+        if (menu) {
+            let b = document.getElementById('badge-menu-loja');
+            if (!b) {
+                b = document.createElement('span');
+                b.id = 'badge-menu-loja';
+                b.style.cssText = 'position:absolute;top:2px;right:8px;background:#ef4444;color:white;border-radius:10px;padding:1px 6px;font-size:0.6rem;font-weight:800;';
+                menu.appendChild(b);
+            }
+            b.textContent = n;
+            b.style.display = n > 0 ? 'block' : 'none';
+        }
+        const sub = document.getElementById('badge-pedidos-loja');
+        if (sub) { sub.textContent = n; sub.style.display = n > 0 ? 'block' : 'none'; }
+    },
+
     async _carregarCardPedidosPendentesAdmin() {
         if (auth.role !== 'admin') return;
         const container = document.getElementById('loja-pendentes-admin');
-        if (!container) return;
+        if (container) container.innerHTML = '';
         try {
             const snap = await db.collection('loja_pedidos').get();
-            const pendentes = snap.docs
-                .map(d => this._normalizarPedido(d))
-                .filter(o => !o.pago && !o.entregue && !o.cancelado)
-                .sort((a, b) => (b.data||0) - (a.data||0));
-            if (pendentes.length === 0) { container.innerHTML = ''; return; }
-            container.innerHTML = `
-                <div style="background:#451a0322; border:1px solid #f59e0b55; border-radius:12px; padding:14px; margin-bottom:14px;">
-                    <div style="font-size:0.65rem; font-weight:800; color:#f59e0b; margin-bottom:10px; display:flex; justify-content:space-between; align-items:center;">
-                        <span>🔔 PEDIDOS AGUARDANDO (${pendentes.length})</span>
-                        <button onclick="loja.mostrarTabAdmin('pedidos'); loja.mudarModoAdmin('gerenciar');" style="background:#f59e0b22;border:1px solid #f59e0b55;color:#f59e0b;padding:4px 10px;border-radius:6px;font-size:0.55rem;font-weight:800;cursor:pointer;">VER TODOS</button>
-                    </div>
-                    ${pendentes.slice(0, 3).map(o => {
-                        const pid  = o.produtoId || '';
-                        const vari = (o.variacao || '').replace(/'/g, "\\'");
-                        return `
-                        <div style="background:#0f172a; border:1px solid #f59e0b33; border-radius:10px; padding:10px; margin-bottom:8px;">
-                            <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:8px;">
-                                <div style="flex:1; min-width:0; margin-right:8px;">
-                                    <div style="font-size:0.72rem; font-weight:800; color:white;">${o.alunoNome}</div>
-                                    <div style="font-size:0.6rem; color:#94a3b8; margin-top:1px;">${o.produtoNome}${o.variacao?' · '+o.variacao:''}</div>
-                                    <div style="font-size:0.55rem; color:#64748b; margin-top:1px;">#${o.id.slice(-6).toUpperCase()} · ${new Date(o.data).toLocaleDateString('pt-BR')}</div>
-                                </div>
-                                <div style="font-size:0.78rem; font-weight:800; color:#10b981; flex-shrink:0;">R$ ${(o.preco||0).toFixed(2).replace('.',',')}</div>
-                            </div>
-                            <div style="display:flex; gap:6px;">
-                                <button onclick="loja.togglePagoPedido('${o.id}',false,'${pid}','${vari}');loja._carregarCardPedidosPendentesAdmin();"
-                                    style="flex:1;padding:7px;background:#10b98122;border:1px solid #10b98155;color:#10b981;border-radius:8px;font-size:0.6rem;font-weight:800;cursor:pointer;">
-                                    ✓ CONFIRMAR PAGAMENTO
-                                </button>
-                                <button onclick="loja.cancelarPedido('${o.id}',false,'${pid}','${vari}')"
-                                    style="padding:7px 12px;background:#ef444411;border:1px solid #ef444433;color:#ef4444;border-radius:8px;font-size:0.6rem;font-weight:800;cursor:pointer;">
-                                    ✕
-                                </button>
-                            </div>
-                        </div>`;
-                    }).join('')}
-                    ${pendentes.length > 3 ? `<div style="text-align:center;font-size:0.6rem;color:#64748b;margin-top:4px;">+${pendentes.length-3} mais no painel de pedidos</div>` : ''}
-                </div>`;
-        } catch(_) { container.innerHTML = ''; }
+            const aReceber = snap.docs.map(d => this._normalizarPedido(d)).filter(o => !o.pago && !o.cancelado);
+            this._atualizarBadgeLoja(aReceber.length);
+        } catch(_) {}
     },
 
     async _ajustarEstoque(produtoId, variacaoNome, delta) {

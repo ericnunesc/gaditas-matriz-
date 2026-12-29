@@ -6,7 +6,7 @@
   "start_url": "/recepcao.html",
   "scope": "/recepcao.html",
   "display": "standalone",
-  "orientation": "landscape",
+  "orientation": "any",
   "background_color": "#ffffff",
   "theme_color": "#1e3a5f",
   "icons": [

@@ -388,6 +388,14 @@ input,select{font-family:inherit}
         <button class="btn btn-primary" onclick="rec.abrirModalCadastro()">+ Novo Aluno</button>
       </div>
 
+      <div id="alunos-filtros" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:10px">
+        <button class="btn btn-sm btn-primary" data-filtro="todos" onclick="rec.filtrarModalidade('todos')">Todos</button>
+        <button class="btn btn-sm btn-ghost" data-filtro="jj-adulto" onclick="rec.filtrarModalidade('jj-adulto')">🥋 Jiu-Jitsu Adulto</button>
+        <button class="btn btn-sm btn-ghost" data-filtro="jj-kids" onclick="rec.filtrarModalidade('jj-kids')">🧒 Jiu-Jitsu Kids</button>
+        <button class="btn btn-sm btn-ghost" data-filtro="muaythai" onclick="rec.filtrarModalidade('muaythai')">🥊 Muay Thai</button>
+      </div>
+      <div id="alunos-total" style="font-size:0.72rem;color:var(--sub);margin-bottom:8px"></div>
+
       <div id="alunos-lista">
         <div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">Digite para buscar um aluno</div></div>
       </div>
@@ -1009,16 +1017,37 @@ const rec = {
   buscarAlunos() {
     const q = qs('aluno-search').value.trim().toLowerCase();
     const lista = qs('alunos-lista');
-    if (!q) {
-      const todos = [...this._allAlunos].sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt'));
-      this._renderListaAlunos(lista, todos);
-      return;
-    }
     const res = this._allAlunos.filter(a =>
-      (a.nome||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q)
-    ).sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt')).slice(0, 30);
+      this._passaFiltro(a) &&
+      (!q || (a.nome||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q))
+    ).sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt'));
 
+    qs('alunos-total').textContent = `${res.length} aluno(s)`;
     this._renderListaAlunos(lista, res);
+  },
+
+  _filtroModalidade: 'todos',
+
+  filtrarModalidade(filtro) {
+    this._filtroModalidade = filtro;
+    qs('alunos-filtros').querySelectorAll('button').forEach(b => {
+      const ativo = b.dataset.filtro === filtro;
+      b.classList.toggle('btn-primary', ativo);
+      b.classList.toggle('btn-ghost', !ativo);
+    });
+    this.buscarAlunos();
+  },
+
+  // Mesmo critério do app principal: kids = até 15 anos pelo ano de nascimento
+  _passaFiltro(a) {
+    const filtro = this._filtroModalidade;
+    if (filtro === 'todos') return true;
+    const mod = a.modalidade || 'jiujitsu';
+    if (filtro === 'muaythai') return mod === 'muaythai' || mod === 'ambos';
+    if (mod !== 'jiujitsu' && mod !== 'ambos') return false;
+    const idade = a.nascimento ? new Date().getFullYear() - new Date(a.nascimento).getFullYear() : 99;
+    const isKids = idade <= 15;
+    return filtro === 'jj-kids' ? isKids : (!isKids || !!a.treinaComAdultos);
   },
 
   // ── FICHA DO ALUNO ─────────────────────────────────────────────

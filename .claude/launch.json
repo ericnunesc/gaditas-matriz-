@@ -24,6 +24,12 @@
       "runtimeExecutable": "npx",
       "runtimeArgs": ["-y", "serve", "../BudoFlow", "-l", "3230"],
       "port": 3230
+    },
+    {
+      "name": "nutriviva",
+      "runtimeExecutable": "npm",
+      "runtimeArgs": ["--prefix", "../NutriViva", "run", "dev", "--", "-p", "3240"],
+      "port": 3240
     }
   ]
 }

@@ -1315,7 +1315,7 @@
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-firestore-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-storage-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.0/firebase-messaging-compat.js"></script>
-    <script src="main.js?v=20261229b"></script>
+    <script src="main.js?v=20261229c"></script>
     <script src="filtros-academia.js?v=20261223a"></script>
     <script src="gaditas-modal-financeiro.js?v=20260616b"></script>
     <script src="gaditas-painel-adm.js?v=20260901a"></script>
@@ -1352,7 +1352,8 @@
             if (novaSenha !== confirmar) return alert("As senhas não conferem.");
             try {
                 let user = firebase.auth().currentUser;
-                if (!user) {
+                if (!user || user.isAnonymous) {
+                    user = null;
                     const email = auth.currentUser?.email;
                     if (!email) return alert("Sessão expirada. Faça logout e login novamente.");
                     const senhaAtual = prompt("Informe sua senha ATUAL para confirmar:");
@@ -1369,7 +1370,7 @@
                     if (!authFirebase) {
                         // 2º verifica contra a senha local do Firestore (ou padrão "1234")
                         const senhaLocal = auth.currentUser?.senha;
-                        const senhaOk = senhaAtual === senhaLocal || senhaAtual === "1234";
+                        const senhaOk = senhaAtual === senhaLocal || (auth.role !== 'professor' && senhaAtual === "1234");
                         if (!senhaOk) return alert("Senha atual incorreta.");
 
                         // Salva a nova senha no Firestore e na sessão

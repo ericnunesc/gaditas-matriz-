@@ -1568,7 +1568,7 @@ const auth = {
             const pS = await db.collection("professores").where("email", "==", u).get();
             if (!pS.empty) {
                 const d = pS.docs[0].data();
-                if (d.senha === p || p === "1234") {
+                if (d.senha === p) {
                     this.role = d.role === 'financeiro' ? 'financeiro' : 'professor';
                     this.currentUser = { id: pS.docs[0].id, colecao: 'professores', ...d };
                     return this.sucesso();
@@ -1604,21 +1604,15 @@ const auth = {
             if (!firebase.auth().currentUser) {
                 try { await firebase.auth().signInAnonymously(); } catch(_) {}
             }
-            // Tenta enviar pelo Firebase Auth (funciona para alunos com conta Firebase)
-            try {
-                await firebase.auth().sendPasswordResetEmail(e);
-                alert('✅ Email de recuperação enviado!\n\nVerifique sua caixa de entrada (e o spam).');
-                return;
-            } catch(authErr) {
-                if (authErr.code !== 'auth/user-not-found') throw authErr;
-            }
-            // Usuário não tem conta Firebase — verifica se existe como prof/aluno no Firestore
             const [snapP, snapA] = await Promise.all([
                 db.collection('professores').where('email','==',e).get(),
                 db.collection('alunos').where('email','==',e).get()
             ]);
-            if (!snapP.empty || !snapA.empty) {
-                alert('⚠️ Sua conta não usa login por e-mail.\n\nContate o professor ou admin para redefinir sua senha.');
+            if (!snapA.empty) {
+                await academia._enviarLinkSenha(e);
+                alert('✅ Enviamos um link para criar sua senha.\n\nVerifique sua caixa de entrada (e o spam).');
+            } else if (!snapP.empty) {
+                alert('⚠️ Sua conta de professor não usa login por e-mail.\n\nContate o admin para redefinir sua senha.');
             } else {
                 alert('❌ Nenhuma conta encontrada com esse e-mail.');
             }
@@ -5649,51 +5643,30 @@ const academia = {
         ui.showTab('tab-alunos');
     },
 
-    abrirAlterarSenha(idParam, nomeParam, emailParam) {
-        const id = idParam || document.getElementById('edit-aluno-id')?.value;
-        const nome = nomeParam || document.getElementById('nome-aluno')?.value || 'este aluno';
-        const email = emailParam || '';
-        if (!id) return;
-        document.getElementById('modal-alterar-senha-aluno')?.remove();
-        const m = document.createElement('div');
-        m.id = 'modal-alterar-senha-aluno';
-        m.style.cssText = 'position:fixed;top:0;left:0;width:100%;height:100%;background:rgba(0,0,0,0.88);z-index:10020;display:flex;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;';
-        m.innerHTML = `
-            <div style="background:#1e293b;border-radius:16px;padding:24px;width:100%;max-width:340px;">
-                <div style="font-size:0.85rem;font-weight:800;color:#fbbf24;margin-bottom:4px;">🔑 Alterar Senha</div>
-                <div style="font-size:0.65rem;color:#64748b;margin-bottom:16px;">${nome}</div>
-                <input id="input-nova-senha" type="password" placeholder="Nova senha (mínimo 6 caracteres)"
-                    style="width:100%;padding:11px;background:#0f172a;border:1px solid #334155;color:white;border-radius:8px;font-size:0.8rem;box-sizing:border-box;margin-bottom:12px;">
-                <div id="senha-status" style="font-size:0.65rem;min-height:16px;margin-bottom:12px;"></div>
-                <div style="display:flex;gap:8px;">
-                    <button onclick="academia.confirmarAlterarSenha('${id}','${email.replace(/'/g,"\\'")}')"
-                        style="flex:2;padding:11px;background:#f59e0b;border:none;color:#000;border-radius:8px;font-size:0.75rem;font-weight:800;cursor:pointer;">✅ Confirmar</button>
-                    <button onclick="document.getElementById('modal-alterar-senha-aluno').remove()"
-                        style="flex:1;padding:11px;background:#334155;border:none;color:white;border-radius:8px;font-size:0.75rem;font-weight:700;cursor:pointer;">Cancelar</button>
-                </div>
-            </div>`;
-        document.body.appendChild(m);
-        setTimeout(() => document.getElementById('input-nova-senha')?.focus(), 100);
+    async abrirAlterarSenha() {
+        const nome = document.getElementById('nome-aluno')?.value || 'este aluno';
+        const email = (document.getElementById('email-aluno')?.value || '').trim().toLowerCase();
+        if (!email.includes('@')) return alert('Este aluno não tem um e-mail válido no cadastro.');
+        if (!confirm(`Enviar para ${email} um link para ${nome} criar uma nova senha?`)) return;
+        try {
+            await this._enviarLinkSenha(email);
+            alert('✅ Link enviado! Peça para o aluno olhar o e-mail (e o spam).');
+        } catch(e) { alert('Erro ao enviar o link: ' + e.message); }
     },
 
-    async confirmarAlterarSenha(uid, email) {
-        const senha = document.getElementById('input-nova-senha')?.value || '';
-        const status = document.getElementById('senha-status');
-        if (senha.length < 6) { if (status) { status.style.color='#ef4444'; status.textContent='A senha precisa ter pelo menos 6 caracteres.'; } return; }
-        if (status) { status.style.color='#64748b'; status.textContent='Aguarde...'; }
+    // Garante a conta de login do aluno e manda o link de senha.
+    // Usa uma segunda instância do Firebase para não derrubar a sessão de quem está logado.
+    async _enviarLinkSenha(email) {
+        const app2 = firebase.apps.find(a => a.name === 'senha') || firebase.initializeApp(firebaseConfig, 'senha');
+        const fa = app2.auth();
         try {
-            const res = await fetch('/api/alterar-senha', {
-                method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ uid, email, novaSenha: senha })
-            });
-            const json = await res.json();
-            if (!res.ok) throw new Error(json.error || 'Erro desconhecido');
-            document.getElementById('modal-alterar-senha-aluno')?.remove();
-            alert('✅ Senha alterada com sucesso!');
+            const provisoria = Array.from(crypto.getRandomValues(new Uint32Array(4))).join('-');
+            await fa.createUserWithEmailAndPassword(email, provisoria);
+            await fa.signOut();
         } catch(e) {
-            if (status) { status.style.color='#ef4444'; status.textContent='Erro: ' + e.message; }
+            if (e.code !== 'auth/email-already-in-use') throw e;
         }
+        await fa.sendPasswordResetEmail(email);
     },
 
     // ── MODAL POPUP EDITAR ATLETA ────────────────────────
@@ -6454,8 +6427,9 @@ Ele voltará a ser aluno normal.`)) return;
         const tipo = document.getElementById('tipo-prof')?.value || 'titular';
         const t = tipo === 'reserva' ? [] : Array.from(document.querySelectorAll('.check-turma:checked')).map(cb => cb.value);
         if (!n || !e) return alert("Campos vazios.");
-        await db.collection("professores").add({ nome: n, email: e, senha: "1234", turmasAcesso: t, tipo });
-        alert("✅ Professor cadastrado!"); this.limparPr(); this.renderProfessores();
+        const provisoria = String(100000 + crypto.getRandomValues(new Uint32Array(1))[0] % 900000);
+        await db.collection("professores").add({ nome: n, email: e, senha: provisoria, turmasAcesso: t, tipo });
+        alert(`✅ Professor cadastrado!\n\nSenha provisória: ${provisoria}\nAnote e envie ao professor.`); this.limparPr(); this.renderProfessores();
     },
 
     async salvarAluno() {

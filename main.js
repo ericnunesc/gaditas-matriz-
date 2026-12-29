@@ -5751,9 +5751,11 @@ const academia = {
                 dados.historicoLeoes = historicoLeoes;
             } catch(e) { console.error(e); }
         }
+        const antes = (await db.collection('alunos').doc(id).get()).data();
         await db.collection('alunos').doc(id).update(dados);
         document.getElementById('modal-editar-atleta')?.remove();
-        alert('✅ Atleta salvo!');
+        const avisoAsaas = GaditasFiltros.enderecoMudou(antes, dados) ? '\n\n' + await GaditasFiltros.avisoEnderecoAsaas(id) : '';
+        alert('✅ Atleta salvo!' + avisoAsaas);
         this.renderAlunos();
     },
 

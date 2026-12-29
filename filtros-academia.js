@@ -92,6 +92,7 @@ const GaditasFiltros = {
                 const cidValue = document.getElementById('cidade-aluno') ? document.getElementById('cidade-aluno').value.trim() : "";
                 const estValue = document.getElementById('estado-aluno') ? document.getElementById('estado-aluno').value.trim().toUpperCase() : "";
 
+                const antes = id ? (await db.collection("alunos").doc(id).get().catch(() => null))?.data() : null;
                 await originalSalvarAluno.apply(this, arguments);
 
                 const upData = {};
@@ -109,6 +110,10 @@ const GaditasFiltros = {
                     if (id) {
                         await db.collection("alunos").doc(id).update(upData);
                     }
+                }
+                if (antes) {
+                    const depois = (await db.collection("alunos").doc(id).get()).data();
+                    if (GaditasFiltros.enderecoMudou(antes, depois)) alert(await GaditasFiltros.avisoEnderecoAsaas(id));
                 }
             };
 
@@ -456,6 +461,72 @@ const GaditasFiltros = {
         } catch (err) { console.error(err); }
     },
 
+    // Leva o endereço salvo no app para o cadastro do aluno no Asaas (é de lá que sai a nota).
+    // Devolve 'ok', 'dependente', 'incompleto' ou 'sem-cliente'; lança erro se o Asaas recusar.
+    async sincronizarEnderecoAsaas(alunoId) {
+        const a = (await db.collection('alunos').doc(alunoId).get()).data() || {};
+        if (a.responsavelId) return 'dependente'; // quem paga é o titular: não mexe no cadastro dele
+        const cep = String(a.cep || '').replace(/\D/g, '');
+        if (cep.length !== 8 || !a.rua || !a.numero || !a.bairro) return 'incompleto';
+
+        const pedir = async (endpoint, opcoes) => {
+            const r = await fetch(`/api/asaas?endpoint=${endpoint}`, opcoes);
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok) throw new Error(d.errors?.[0]?.description || d.error || `erro ${r.status}`);
+            return d;
+        };
+        const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+
+        // O mesmo aluno pode ter mais de um cadastro no Asaas: atualiza todos os que são dele
+        const ids = new Set();
+        if (a.asaasId) ids.add(a.asaasId);
+        const cpf = String(a.cpf || '').replace(/\D/g, '');
+        if (cpf.length === 11) {
+            const d = await pedir(`customers&cpfCnpj=${cpf}`);
+            (d.data || []).filter(c => !c.deleted).forEach(c => ids.add(c.id));
+        }
+        const email = String(a.email || '').trim();
+        if (email) {
+            // E-mail pode ser compartilhado pela família: exige o mesmo nome...
+            const d = await pedir(`customers&email=${encodeURIComponent(email)}`);
+            const achados = (d.data || []).filter(c => !c.deleted);
+            achados.filter(c => norm(c.name) === norm(a.nome)).forEach(c => ids.add(c.id));
+            // ...ou que só este aluno use o e-mail e só exista um cadastro com ele
+            if (!ids.size && achados.length === 1) {
+                const mesmos = await db.collection('alunos').where('email', '==', a.email).get();
+                if (mesmos.size === 1) ids.add(achados[0].id);
+            }
+        }
+        if (!ids.size) return 'sem-cliente';
+
+        for (const id of ids) {
+            await pedir(`customers/${id}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ postalCode: cep, address: a.rua, addressNumber: a.numero, complement: a.complemento || '', province: a.bairro })
+            });
+        }
+        return 'ok';
+    },
+
+    enderecoMudou(antes, depois) {
+        return ['cep', 'rua', 'numero', 'complemento', 'bairro'].some(k => String(antes?.[k] || '').trim() !== String(depois?.[k] || '').trim());
+    },
+
+    // Edição pelo administrador: envia ao Asaas e devolve o aviso a mostrar
+    async avisoEnderecoAsaas(alunoId) {
+        try {
+            return {
+                'ok': '✅ Endereço atualizado no Asaas também.',
+                'dependente': 'ℹ️ Aluno dependente: o endereço no Asaas é o do titular e não foi alterado.',
+                'incompleto': '⚠️ Endereço incompleto (CEP, rua, número e bairro): não foi enviado ao Asaas.',
+                'sem-cliente': '⚠️ Cadastro deste aluno não encontrado no Asaas: o endereço ficou só no app.'
+            }[await this.sincronizarEnderecoAsaas(alunoId)];
+        } catch (e) {
+            console.error('Endereço no Asaas:', e);
+            return '⚠️ O endereço ficou salvo no app, mas o Asaas não atualizou: ' + e.message;
+        }
+    },
+
     async salvarPerfilAlunoProprioHome() {
         const cpf = document.getElementById('my-cpf').value.replace(/\D/g, '');
         const telefone = document.getElementById('my-telefone').value.replace(/\D/g, '');
@@ -471,12 +542,18 @@ const GaditasFiltros = {
             alert("Preencha os campos obrigatórios para salvar.");
             return;
         }
+        if (cep.length !== 8) return alert("CEP inválido: confira os 8 números.");
 
         try {
             // Unificado e corrigido de 'city' para 'cidade' para manter consistência total com o banco
             const upData = { cpf, telefone, cep, rua, numero, complemento, bairro, cidade, estado };
             await db.collection("alunos").doc(auth.currentUser.id).update(upData);
-            alert(i18n.t('profile_saved'));
+            let falhaAsaas = '';
+            try { await this.sincronizarEnderecoAsaas(auth.currentUser.id); }
+            catch (e) { console.error('Endereço no Asaas:', e); falhaAsaas = e.message; }
+            alert(falhaAsaas
+                ? '⚠️ Seu perfil foi salvo no app, mas o endereço não foi atualizado no financeiro: ' + falhaAsaas + '\n\nConfira os dados e salve de novo. Se continuar, avise a academia.'
+                : i18n.t('profile_saved'));
             document.getElementById('home-perfil-container').classList.add('hidden');
         } catch(e) { alert(i18n.t('profile_save_error')); }
     },

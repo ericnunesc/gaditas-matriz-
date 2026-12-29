@@ -563,6 +563,10 @@ input,select{font-family:inherit}
           <input class="form-input" id="cad-cpf" type="text" placeholder="000.000.000-00">
         </div>
       </div>
+      <div class="form-group">
+        <label class="form-label">Data de adesão</label>
+        <input class="form-input" id="cad-adesao" type="date">
+      </div>
     </div>
     <div class="modal-footer">
       <button class="btn btn-ghost" onclick="rec.fecharModal('modal-cadastro')">Cancelar</button>
@@ -1129,6 +1133,7 @@ const rec = {
         ${this._fichaItem('🎂 Idade', idade)}
         ${this._fichaItem('🥋 Modalidade', a.modalidade||'—')}
         ${this._fichaItem('📌 CPF', a.cpf||'—')}
+        ${this._fichaItem('📅 Data de adesão', `<input type="date" class="form-input" value="${this._dataAdesao(a)}" onchange="rec.salvarAdesao('${id}', this.value)">`)}
       </div>
       <hr class="divider">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
@@ -1171,6 +1176,25 @@ const rec = {
     this.buscarAlunos();
     this.abrirFicha(id);
     toast(`${alvos.length} matrícula(s) ${trancar ? 'trancada(s)' : 'reativada(s)'}.`, 'success');
+  },
+
+  // A data informada à mão vale mais que as datas automáticas de cada tipo de cadastro
+  _dataAdesao(a) {
+    const v = a.dataAdesao || a.cadastroData || a.dataCadastro || a.criadoEm;
+    if (!v) return '';
+    if (/^\d{4}-\d{2}-\d{2}$/.test(v)) return v;
+    const d = v.toDate ? v.toDate() : new Date(v);
+    return isNaN(d) ? '' : d.toLocaleDateString('en-CA');
+  },
+
+  async salvarAdesao(id, data) {
+    if (!data) return;
+    try {
+      await db.collection('alunos').doc(id).update({ dataAdesao: data });
+    } catch(e) { return toast('Erro: ' + e.message, 'error'); }
+    const aluno = this._allAlunos.find(a => a.id === id);
+    if (aluno) aluno.dataAdesao = data;
+    toast('Data de adesão salva.', 'success');
   },
 
   _fichaItem(label, val) {
@@ -1442,6 +1466,7 @@ const rec = {
   abrirModalCadastro() {
     ['cad-nome','cad-email','cad-tel','cad-cpf'].forEach(id => { const el=qs(id); if(el) el.value=''; });
     const nascEl = qs('cad-nasc'); if (nascEl) nascEl.value = '';
+    qs('cad-adesao').value = new Date().toLocaleDateString('en-CA');
     this._carregarModalidades();
     this._carregarPlanos();
     this.abrirModal('modal-cadastro');
@@ -1529,6 +1554,7 @@ const rec = {
       await db.collection('alunos').add({
         nome, email, telefone: tel, nascimento: nasc, modalidade: mod,
         faixa, grau: 0, cpf, status: 'ativo', plano, planoValor,
+        dataAdesao: qs('cad-adesao').value || new Date().toLocaleDateString('en-CA'),
         criadoEm: new Date().toISOString(), criadoPor: 'recepcao'
       });
       toast('✅ Aluno cadastrado!','success');

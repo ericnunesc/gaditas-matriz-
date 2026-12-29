@@ -999,6 +999,10 @@ const rec = {
       const depTag = titularNome
         ? `<span style="font-size:0.62rem;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;border-radius:4px;padding:1px 7px;font-weight:700">👨‍👧 Dep. de ${titularNome}</span>`
         : '';
+      const qtdDep = this._allAlunos.filter(d => d.responsavelId === a.id).length;
+      const titTag = qtdDep
+        ? `<span style="font-size:0.62rem;background:#eff6ff;color:#2563eb;border:1px solid #bfdbfe;border-radius:4px;padding:1px 7px;font-weight:700">👨‍👧 Titular · ${qtdDep} dep.</span>`
+        : '';
       return `<div class="aluno-row" onclick="rec.abrirFicha('${a.id}')">
         ${fotoAvatar(a.id, a.nome)}
         <div style="flex:1;min-width:0;overflow:hidden">
@@ -1008,6 +1012,7 @@ const rec = {
             <span class="tag-faixa">${a.faixa||'—'}${a.grau!=null?' · '+a.grau+'G':''}</span>
             ${status}
             ${depTag}
+            ${titTag}
           </div>
         </div>
       </div>`;
@@ -1087,8 +1092,21 @@ const rec = {
         </div>`
       : '';
 
+    const dependentes = this._allAlunos.filter(d => d.responsavelId === id)
+      .sort((x,y)=>(x.nome||'').localeCompare(y.nome||'','pt'));
+    const titularBanner = dependentes.length
+      ? `<div style="background:#eff6ff;border:1px solid #bfdbfe;border-radius:8px;padding:10px 14px;margin-bottom:16px">
+          <div style="font-size:0.7rem;font-weight:800;color:#1d4ed8;text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px">👨‍👧 Titular · ${dependentes.length} dependente(s)</div>
+          ${dependentes.map(d => `<div onclick="rec.abrirFicha('${d.id}')" style="display:flex;justify-content:space-between;align-items:center;gap:10px;background:#fff;border:1px solid #bfdbfe;border-radius:6px;padding:8px 10px;margin-top:6px;cursor:pointer">
+            <span style="font-size:0.82rem;font-weight:700;color:#1e40af">${d.nome||'—'}</span>
+            <span style="font-size:0.72rem;color:#1d4ed8;white-space:nowrap">Ver ficha ›</span>
+          </div>`).join('')}
+        </div>`
+      : '';
+
     qs('ficha-body').innerHTML = `
       ${depBanner}
+      ${titularBanner}
       <div style="display:flex;align-items:center;gap:16px;margin-bottom:20px;padding-bottom:16px;border-bottom:1px solid var(--border)">
         ${fotoAvatar(id, a.nome, 56)}
         <div>

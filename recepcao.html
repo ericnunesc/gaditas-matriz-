@@ -877,7 +877,16 @@ const rec = {
 
   // ── ALUNOS ─────────────────────────────────────────────────────
   async carregarAlunos() {
-    const snap = await db.collection('alunos').get();
+    const lista = qs('alunos-lista');
+    lista.innerHTML = '<div class="empty"><div class="empty-icon">⏳</div><div class="empty-text">Carregando alunos...</div></div>';
+    let snap;
+    try {
+      snap = await db.collection('alunos').get();
+    } catch(e) {
+      lista.innerHTML = `<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Não foi possível carregar os alunos: ${e.message}</div>
+        <button class="btn btn-primary" style="margin-top:10px" onclick="rec.carregarAlunos()">Tentar de novo</button></div>`;
+      return;
+    }
     this._allAlunos = snap.docs.map(d => ({ id: d.id, ...d.data() }));
 
     // Ativos = quem não está trancado/inativo
@@ -1622,6 +1631,9 @@ qs('login-user').addEventListener('keydown', e => { if (e.key==='Enter') qs('log
 document.querySelectorAll('.modal-backdrop').forEach(el => {
   el.addEventListener('click', e => { if (e.target === el) el.classList.remove('open'); });
 });
+
+// App já instalado pode manter a orientação antiga do manifest; isto libera a rotação
+screen.orientation?.lock?.('any').catch(() => {});
 
 // Registrar Service Worker (PWA)
 if ('serviceWorker' in navigator) {

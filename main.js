@@ -9435,10 +9435,10 @@ Ele voltará a ser aluno normal.`)) return;
             // Gera cobrança avulsa no Asaas
             const vencimento = new Date(); vencimento.setDate(vencimento.getDate() + 5);
             const dueDate = vencimento.toISOString().split('T')[0];
-            const rCharge = await fetch('/api/asaas', {
+            const rCharge = await fetch('/api/asaas?endpoint=payments', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ endpoint: 'payments', customer: customerId, billingType: 'UNDEFINED', value: valor, dueDate, description: 'Multa por trancamento antecipado de matrícula' })
+                body: JSON.stringify({ customer: customerId,billingType: 'UNDEFINED', value: valor, dueDate, description: 'Multa por trancamento antecipado de matrícula' })
             });
             const dCharge = await rCharge.json();
             if (!dCharge.id) throw new Error(dCharge.errors?.[0]?.description || JSON.stringify(dCharge));

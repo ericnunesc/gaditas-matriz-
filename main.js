@@ -5643,9 +5643,10 @@ const academia = {
         ui.showTab('tab-alunos');
     },
 
-    async abrirAlterarSenha() {
-        const nome = document.getElementById('nome-aluno')?.value || 'este aluno';
-        const email = (document.getElementById('email-aluno')?.value || '').trim().toLowerCase();
+    async abrirAlterarSenha(id, nomeParam, emailParam) {
+        // A janela de edição passa os dados; o formulário de cadastro não passa nada
+        const nome = nomeParam || document.getElementById('nome-aluno')?.value || 'este aluno';
+        const email = (emailParam || document.getElementById('email-aluno')?.value || '').trim().toLowerCase();
         if (!email.includes('@')) return alert('Este aluno não tem um e-mail válido no cadastro.');
         if (!confirm(`Enviar para ${email} um link para ${nome} criar uma nova senha?`)) return;
         try {

@@ -1785,6 +1785,8 @@ const auth = {
             setTimeout(() => academia.verificarDisparoEvento(), 3500);
         }
 
+        comandoAula.ouvir();
+
         // ── CHECK-IN AUTOMÁTICO VIA QR CODE ──────────────
         if (this.role === 'aluno') {
             const turmaQR = sessionStorage.getItem('qr_turma');
@@ -2342,6 +2344,7 @@ const academia = {
             if (isMT) upd.aulasMT = (data.aulasMT || 0) + 1;
             else       upd.aulas   = (data.aulas   || 0) + 1;
             await ref.update(upd);
+            if (dataISO === comandoAula._hoje()) comandoAula.entrar(turmaSel, alunoId);
             document.getElementById('modal-presenca-manual')?.remove();
             this.renderAlunos(); this.renderRanking();
         } catch(e) {
@@ -2492,6 +2495,7 @@ const academia = {
         if (!confirm(`Remover presença do dia ${ultimas[idx].data} (${ultimas[idx].turma})?`)) return;
 
         const isMT = this._isTurmaMT(ultimas[idx].turma || '');
+        if ((ultimas[idx].data || '').startsWith(new Date().toLocaleDateString('pt-BR'))) comandoAula.sair(ultimas[idx].turma, alunoId);
         hist.splice(idx, 1);
         const upd = { historico: hist };
         if (isMT) upd.aulasMT = Math.max((d.aulasMT || 0) - 1, 0);
@@ -4092,7 +4096,9 @@ const academia = {
                 .where('tipo', '==', 'visual')
                 .get();
             await Promise.all(snap.docs.map(d => d.ref.delete()));
+            comandoAula.sair(turma, 'admin');
         } else {
+            comandoAula.entrar(turma, 'admin');
             await db.collection('checkins').add({
                 alunoId:   'admin_visual',
                 alunoNome: nome,
@@ -4966,7 +4972,7 @@ const academia = {
         if (auth.role === 'professor') substituicaoProf._verificarSubstituicaoHoje(auth.currentUser.id).catch(() => {});
     },
 
-    async recusarCheckin(cId) { if(confirm("Remover?")) { await db.collection("checkins").doc(cId).delete(); this.renderCheckins(); } },
+    async recusarCheckin(cId) { if(confirm("Remover?")) { const ref = db.collection("checkins").doc(cId); const c = (await ref.get()).data(); await ref.delete(); if (c) comandoAula.sair(c.turma, c.alunoId); this.renderCheckins(); } },
 
     async verCheckinsPendentesAluno(alunoId, nomeAluno) {
         const snap = await db.collection('checkins').where('alunoId', '==', alunoId).get();
@@ -5391,7 +5397,10 @@ const academia = {
     async cancelarMeuCheckin(checkinId) {
         if (!confirm(i18n.t('checkin_cancel_confirm'))) return;
         try {
-            await db.collection("checkins").doc(checkinId).delete();
+            const ref = db.collection("checkins").doc(checkinId);
+            const c = (await ref.get()).data();
+            await ref.delete();
+            if (c) comandoAula.sair(c.turma, c.alunoId);
             await this.carregarMeusCheckinsPendentes();
             await this.atualizarPresencaAntecipada();
         } catch(e) { alert(i18n.t('checkin_cancel_error')); }
@@ -5486,6 +5495,7 @@ const academia = {
             db.collection("checkins").add({ alunoId: auth.currentUser.id, alunoNome: auth.currentUser.nome, turma: t, data: agora }),
             db.collection("alunos").doc(auth.currentUser.id).update({ ultimoCheckin: agora }),
         ]);
+        comandoAula.entrar(t, auth.currentUser.id, agora);
         alert(i18n.t('checkin_sent')); this.atualizarPresencaAntecipada(); this.carregarMeusCheckinsPendentes();
     },
 
@@ -10115,6 +10125,7 @@ Qualquer dúvida, entre em contato conosco. 🙏`;
                 else         updQR.aulas   = (d.aulas   || 0) + 1;
                 updQR.feedbackPendente = { turma: turmaQR, data: new Date().toLocaleDateString('pt-BR') };
                 await alunoRef.update(updQR);
+                comandoAula.entrar(turmaQR, alunoId);
 
                 // Remove checkin pendente se existir
                 const snapCI = await db.collection("checkins").where("alunoId", "==", alunoId).get();
@@ -10140,6 +10151,7 @@ Qualquer dúvida, entre em contato conosco. 🙏`;
                         db.collection("checkins").add({ alunoId: alunoId, alunoNome: auth.currentUser.nome, turma: turmaQR, data: agora }),
                         db.collection("alunos").doc(alunoId).update({ ultimoCheckin: agora }),
                     ]);
+                    comandoAula.entrar(turmaQR, alunoId, agora);
                 }
                 const nomeExibAlert = _nomeEvento || ((this.gradeFirebase || {}).nomesDisplay || {})[turmaQR] || turmaQR;
                 const fmt = m => `${String(Math.floor(m/60)).padStart(2,'0')}:${String(m%60).padStart(2,'0')}`;
@@ -10381,7 +10393,10 @@ Qualquer dúvida, entre em contato conosco. 🙏`;
                         '<button onclick="academia.toggleAulaAtiva(' + d + ', \'' + slotEsc + '\')" title="' + (desativ ? 'Reativar' : 'Desativar') + '" style="background:none; border:none; cursor:pointer; padding:4px 3px; font-size:0.9rem;">' + (desativ ? '🟢' : '🔴') + '</button>' +
                         '<button onclick="academia.removerHorarioAdmin(' + d + ', \'' + slotEsc + '\')" ' +
                         'style="background:none; border:none; color:#f43f5e; cursor:pointer; padding:4px 6px; font-size:0.9rem;"><i class="fas fa-times"></i></button>' +
-                        '</div></div></div>';
+                        '</div></div>' +
+                        '<button onclick="academia.toggleComandoSlot(\'' + slotEsc + '\')" style="margin-top:6px;width:100%;padding:6px;border-radius:6px;font-size:0.62rem;font-weight:800;cursor:pointer;' +
+                        ((grade.comando || {})[slot] ? 'background:#422006;border:1px solid #f59e0b;color:#fbbf24;">🎓 Mais graduado puxa o treino: LIGADO' : 'background:#0f172a;border:1px solid #334155;color:#64748b;">🎓 Mais graduado puxa o treino: DESLIGADO') +
+                        '</button></div>';
                 });
                 html += '<div style="display:flex; gap:6px; margin-top:4px; align-items:center;">' +
                     '<input type="text" id="input-horario-' + d + '" placeholder="ex: 19:00 - BJJ" ' +
@@ -10857,6 +10872,18 @@ Qualquer dúvida, entre em contato conosco. 🙏`;
             this.renderHorarios(true);
             alert(`✅ Horário de ${diasNomes[diaOrigem]} copiado para: ${selecionados.map(i => diasNomes[i]).join(', ')}`);
         };
+    },
+
+    async toggleComandoSlot(slot) {
+        const grade = this.getGrade();
+        if (!grade.comando) grade.comando = {};
+        const ligado = !grade.comando[slot];
+        grade.comando[slot] = ligado;
+        this.gradeFirebase = grade;
+        try {
+            await db.collection('configuracoes').doc('horarios').set({ comando: { [slot]: ligado } }, { merge: true });
+        } catch(e) { alert('Erro ao salvar: ' + e.message); }
+        this.renderHorarios(true);
     },
 
     // Salva o limite de alunos por slot (vazio = sem limite)
@@ -19035,6 +19062,114 @@ const enquetes = {
 // ══════════════════════════════════════════════════════════
 // PUSH NOTIFICATIONS
 // ══════════════════════════════════════════════════════════
+// ── COMANDO DA AULA: o mais graduado (roxa em diante) que fez check-in puxa o treino ──
+const comandoAula = {
+    _unsub: null,
+
+    _hoje() { return new Date().toLocaleDateString('en-CA'); },
+
+    _nivel(p) {
+        const ordem = { Roxa: 1, Marrom: 2, Preta: 3, Coral: 4, Vermelha: 5 }[p.faixa] || 0;
+        return ordem ? ordem * 100 + (Number(p.grau) || 0) : 0;
+    },
+
+    _lider(lista) {
+        return [...lista].sort((a, b) => this._nivel(b) - this._nivel(a) || a.em - b.em)[0] || null;
+    },
+
+    async _pessoa(id) {
+        if (id === 'admin') {
+            const c = auth.adminCreds || {};
+            return { nome: c.nome || 'Admin', faixa: c.faixa || 'Preta', grau: c.grau ?? 3 };
+        }
+        let doc = await db.collection('alunos').doc(id).get();
+        if (!doc.exists) doc = await db.collection('professores').doc(id).get();
+        return doc.exists ? doc.data() : null;
+    },
+
+    async entrar(turma, id, em = Date.now()) {
+        try {
+            if (!academia.getGrade()?.comando?.[turma]) return;
+            if (new Date(em).toLocaleDateString('en-CA') !== this._hoje()) return;
+            const p = await this._pessoa(id);
+            if (!p) return;
+            const eu = { id, nome: p.nome || '', faixa: String(p.faixa || '').split(/[ /]/)[0], grau: Number(p.grau) || 0, em };
+            if (!this._nivel(eu)) return;
+            await this._alterar(turma, lista => lista.some(x => x.id === id) ? null : [...lista, eu]);
+        } catch (e) { console.warn('comandoAula.entrar:', e.message); }
+    },
+
+    async sair(turma, id) {
+        try {
+            await this._alterar(turma, lista => lista.some(x => x.id === id) ? lista.filter(x => x.id !== id) : null);
+        } catch (e) { console.warn('comandoAula.sair:', e.message); }
+    },
+
+    async _alterar(turma, fn) {
+        const ref = db.collection('configuracoes').doc('comando_aula');
+        let antes = null, depois = null;
+        await db.runTransaction(async t => {
+            antes = depois = null;
+            const snap = await t.get(ref);
+            const dia = this._hoje();
+            const dados = snap.exists && snap.data().dia === dia ? snap.data() : { dia, turmas: {} };
+            const lista = dados.turmas[turma] || [];
+            const nova = fn(lista);
+            if (!nova) return;
+            antes = this._lider(lista);
+            depois = this._lider(nova);
+            dados.turmas[turma] = nova;
+            t.set(ref, dados);
+        });
+        if (antes?.id === depois?.id) return;
+        if (depois) push.paraAluno(depois.id, '🥋 Você vai puxar o treino', this._mensagem(depois, turma));
+        if (antes && depois) push.paraAluno(antes.id, '🥋 Comando da aula', `${depois.nome} chegou e vai puxar o treino.`);
+    },
+
+    _nomeTurma(turma) { return academia.getGrade()?.nomesDisplay?.[turma] || turma; },
+
+    _mensagem(p, turma) {
+        const titulo = p.faixa === 'Roxa' || p.faixa === 'Marrom' ? 'instrutor' : 'professor';
+        return `Até o momento, você é o ${titulo} que vai puxar o treino (${this._nomeTurma(turma)}), a menos que chegue alguém mais graduado.`;
+    },
+
+    ouvir() {
+        this._unsub?.();
+        const uid = auth.currentUser?.id;
+        if (!uid) return;
+        this._unsub = db.collection('configuracoes').doc('comando_aula').onSnapshot(snap => {
+            const dados = snap.data();
+            if (!dados || dados.dia !== this._hoje()) return;
+            Object.entries(dados.turmas || {}).forEach(([turma, lista]) => {
+                const chave = `comando_${dados.dia}_${turma}_${uid}`;
+                const lider = this._lider(lista);
+                const era = localStorage.getItem(chave);
+                if (lider?.id === uid) {
+                    if (era === 'lider') return;
+                    localStorage.setItem(chave, 'lider');
+                    this._avisar(this._mensagem(lider, turma));
+                } else if (era === 'lider') {
+                    localStorage.removeItem(chave);
+                    if (lider && lista.some(x => x.id === uid)) this._avisar(`${lider.nome} chegou e vai puxar o treino (${this._nomeTurma(turma)}).`);
+                }
+            });
+        }, e => console.warn('comando_aula listener:', e.message));
+    },
+
+    _avisar(texto) {
+        const ov = document.createElement('div');
+        ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;box-sizing:border-box;';
+        ov.innerHTML = `<div style="background:#1e293b;border:2px solid #f59e0b;border-radius:16px;padding:24px;max-width:360px;width:100%;text-align:center;">
+            <div style="font-size:2.4rem;margin-bottom:8px;">🥋</div>
+            <div class="comando-texto" style="color:white;font-size:0.95rem;font-weight:700;line-height:1.5;margin-bottom:18px;"></div>
+            <button style="width:100%;padding:13px;background:#f59e0b;border:none;color:#000;border-radius:10px;font-weight:800;cursor:pointer;">OSS!</button>
+        </div>`;
+        ov.querySelector('.comando-texto').textContent = texto;
+        ov.querySelector('button').onclick = () => ov.remove();
+        document.body.appendChild(ov);
+    },
+};
+
 const push = {
     _api: '/api/push-comunicado',
 

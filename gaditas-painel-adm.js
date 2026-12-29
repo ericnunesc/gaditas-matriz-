@@ -188,6 +188,19 @@ const GaditasPainelAdm = {
                 <div id="nf-auto-resultado" style="margin-top:10px;"></div>
             </div>
 
+            <!-- ══ CADASTROS PENDENTES ══ -->
+            <div class="card" style="background:#1e293b; border:1px solid #f59e0b44; padding:15px; border-radius:12px; margin-top:4px;">
+                <div style="font-size:0.7rem; font-weight:800; color:#fbbf24; margin-bottom:8px; letter-spacing:0.5px;">
+                    <i class="fas fa-map-marker-alt"></i> CADASTROS PENDENTES (ENDEREÇO)
+                </div>
+                <p style="font-size:0.68rem; color:#94a3b8; margin:0 0 10px 0;">Toque no nome para enviar pelo WhatsApp o link onde a pessoa completa o endereço.</p>
+                <button onclick="GaditasPainelAdm.listarCadastrosPendentes()" id="btn-cad-pend"
+                    style="width:100%; padding:12px; background:#f59e0b; border:none; color:#000; border-radius:8px; font-weight:800; cursor:pointer; font-size:0.82rem;">
+                    VER PENDENTES
+                </button>
+                <div id="cad-pend-resultado" style="margin-top:10px;"></div>
+            </div>
+
             <!-- ══ MUDAR PLANO ══ -->
             <div id="fin-card-mudar-plano" class="card" style="background:#1e293b; border:1px solid #8b5cf644; padding:15px; border-radius:12px; margin-top:4px;">
                 <div class="fin-titulo" style="font-size:0.7rem; font-weight:800; color:#a78bfa; margin-bottom:14px; letter-spacing:0.5px;">
@@ -1913,6 +1926,106 @@ const GaditasPainelAdm = {
             observations: cfg.observations,
             taxes: limpo(taxes)
         });
+    },
+
+    // ── CADASTROS COM ENDEREÇO PENDENTE: envia link para o próprio aluno completar ──
+    _pendentes: [],
+
+    async listarCadastrosPendentes() {
+        const btn = document.getElementById('btn-cad-pend');
+        const res = document.getElementById('cad-pend-resultado');
+        const aviso = t => { if (res) res.innerHTML = `<small style="color:#94a3b8;">${t}</small>`; };
+        const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+        const paginas = async rota => {
+            const tudo = [];
+            for (let offset = 0; ; offset += 100) {
+                const r = await fetch(`/api/asaas?endpoint=${rota}&limit=100&offset=${offset}`);
+                const d = await r.json();
+                if (!r.ok) throw new Error(d.errors?.[0]?.description || d.error || `erro ${r.status}`);
+                tudo.push(...(d.data || []));
+                if (!d.hasMore) return tudo;
+            }
+        };
+        if (btn) btn.disabled = true;
+        try {
+            aviso('⏳ Verificando os cadastros...');
+            const [assinaturas, clientes, snapAlunos, snapPedidos] = await Promise.all([
+                paginas('subscriptions&status=ACTIVE'), paginas('customers'),
+                db.collection('alunos').get(), db.collection('atualizacao_cadastro').get()
+            ]);
+            const comAssinatura = new Set(assinaturas.map(s => s.customer));
+            const alunos = snapAlunos.docs.map(d => ({ id: d.id, ...d.data() }));
+            const pedidos = {};
+            snapPedidos.docs.forEach(d => { pedidos[d.data().asaasId] = { token: d.id, ...d.data() }; });
+
+            const ceps = {};
+            const cepInvalido = async valor => {
+                const cep = String(valor || '').replace(/\D/g, '');
+                if (cep.length !== 8) return true;
+                if (!(cep in ceps)) {
+                    try { ceps[cep] = !!(await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json()).erro; }
+                    catch (e) { ceps[cep] = false; } // sem resposta da consulta: não acusa
+                }
+                return ceps[cep];
+            };
+
+            const lista = [];
+            for (const c of clientes.filter(c => comAssinatura.has(c.id))) {
+                const faltas = [];
+                if (!c.address || !c.addressNumber || !c.province) faltas.push('🏠 Endereço incompleto');
+                if (await cepInvalido(c.postalCode)) faltas.push('📍 CEP inválido');
+                const pedido = pedidos[c.id];
+                if (!faltas.length && !pedido?.concluidoEm) continue;
+                const email = (c.email || '').trim().toLowerCase();
+                const aluno = alunos.find(a => a.asaasId === c.id)
+                    || alunos.find(a => email && (a.email || '').trim().toLowerCase() === email && (a.nome || '').trim().toLowerCase() === (c.name || '').trim().toLowerCase())
+                    || alunos.find(a => email && (a.email || '').trim().toLowerCase() === email);
+                lista.push({
+                    asaasId: c.id, nome: c.name, faltas, pedido,
+                    alunoId: aluno?.id || '',
+                    telefone: String(c.mobilePhone || c.phone || aluno?.telefone || '').replace(/\D/g, '')
+                });
+            }
+            lista.sort((a, b) => a.faltas.length === 0 ? 1 : b.faltas.length === 0 ? -1 : a.nome.localeCompare(b.nome));
+            this._pendentes = lista;
+
+            const abertos = lista.filter(p => p.faltas.length).length;
+            res.innerHTML = `<div style="font-size:0.72rem;color:#fbbf24;font-weight:800;margin-bottom:8px;">${abertos} cadastro(s) pendente(s)</div>` + lista.map((p, i) => {
+                const feito = !p.faltas.length;
+                const situacao = feito ? '✅ Atualizado pelo aluno' : p.faltas.join(' · ') + (p.pedido ? ' · link já enviado' : '');
+                return `<button ${feito ? 'disabled' : `onclick="GaditasPainelAdm.enviarLinkCadastro(${i})"`} style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px;background:#0f172a;border:1px solid ${feito ? '#10b98155' : '#334155'};border-radius:8px;cursor:${feito ? 'default' : 'pointer'};">
+                    <span style="display:block;color:#e2e8f0;font-size:0.78rem;font-weight:700;">${esc(p.nome)}</span>
+                    <span style="display:block;color:${feito ? '#34d399' : '#94a3b8'};font-size:0.62rem;">${situacao}</span></button>`;
+            }).join('');
+        } catch (e) {
+            aviso(`❌ Erro: ${esc(e.message)}`);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    async enviarLinkCadastro(i) {
+        const p = this._pendentes[i];
+        if (!p) return;
+        if (p.telefone.length < 10) return alert(`${p.nome} está sem telefone no cadastro.`);
+        // Abre a janela já no clique, senão o navegador bloqueia
+        const janela = window.open('', '_blank');
+        try {
+            if (!p.pedido || p.pedido.concluidoEm) {
+                const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), b => b.toString(16).padStart(2, '0')).join('');
+                const dados = { asaasId: p.asaasId, alunoId: p.alunoId, nome: p.nome, criadoEm: Date.now() };
+                await db.collection('atualizacao_cadastro').doc(token).set(dados);
+                p.pedido = { token, ...dados };
+            }
+            const link = `${location.origin}/atualizar-cadastro.html?t=${p.pedido.token}`;
+            const texto = `Olá, ${p.nome.split(' ')[0]}! Aqui é da Gaditas Academy 🦁\n\nSeu endereço no nosso cadastro está incompleto. Toque no link e complete, leva um minuto:\n${link}\n\nOSS!`;
+            const fone = p.telefone.length <= 11 ? '55' + p.telefone : p.telefone;
+            const url = `https://wa.me/${fone}?text=${encodeURIComponent(texto)}`;
+            if (janela) janela.location.href = url; else location.href = url;
+        } catch (e) {
+            janela?.close();
+            alert('Erro ao gerar o link: ' + e.message);
+        }
     },
 
     async enviarPushInadimplentes() {

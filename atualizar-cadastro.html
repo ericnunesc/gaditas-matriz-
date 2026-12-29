@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<meta name="robots" content="noindex">
+<title>Atualizar endereço — Gaditas Academy</title>
+<style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background:#020617; color:#e2e8f0; font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif; min-height:100vh; display:flex; align-items:center; justify-content:center; padding:20px; }
+    .card { background:#0f172a; border:1px solid #1e293b; border-radius:20px; padding:28px 22px; max-width:420px; width:100%; }
+    h1 { font-size:1.1rem; color:#818cf8; text-align:center; margin-bottom:6px; }
+    p { font-size:0.85rem; color:#94a3b8; text-align:center; margin-bottom:18px; line-height:1.5; }
+    label { display:block; font-size:0.7rem; font-weight:700; color:#94a3b8; margin:12px 0 5px; text-transform:uppercase; }
+    input { width:100%; padding:12px 14px; background:#1e293b; border:1px solid #334155; border-radius:10px; color:white; font-size:1rem; outline:none; }
+    input:focus { border-color:#6366f1; }
+    button { width:100%; padding:14px; margin-top:18px; background:#4338ca; border:none; border-radius:12px; color:white; font-size:0.95rem; font-weight:800; cursor:pointer; }
+    button:disabled { background:#1e293b; color:#64748b; }
+    #erro { color:#f87171; font-size:0.8rem; text-align:center; margin-top:10px; }
+</style>
+</head>
+<body>
+<div class="card"><div id="conteudo"><p>Carregando...</p></div></div>
+
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-app.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-firestore.js"></script>
+<script src="https://www.gstatic.com/firebasejs/8.10.0/firebase-auth.js"></script>
+<script src="/sessao.js"></script>
+<script>
+    firebase.initializeApp({
+        apiKey: "AIzaSyCMTBh3za1b7JGQ9x9ECsG3VJNPF4hiHsI",
+        authDomain: "gaditasmatriz.firebaseapp.com",
+        projectId: "gaditasmatriz",
+        appId: "1:166834416988:web:2921c95c87c42019282599"
+    });
+    const db = firebase.firestore();
+    const token = new URLSearchParams(location.search).get('t') || '';
+    const $ = id => document.getElementById(id);
+    const mensagem = (titulo, texto) => {
+        $('conteudo').innerHTML = '<h1></h1><p></p>';
+        $('conteudo').querySelector('h1').textContent = titulo;
+        $('conteudo').querySelector('p').textContent = texto;
+    };
+
+    let pedido;
+
+    async function iniciar() {
+        if (!token) return mensagem('Link inválido', 'Peça um novo link à academia.');
+        const doc = await db.collection('atualizacao_cadastro').doc(token).get();
+        if (!doc.exists) return mensagem('Link inválido', 'Peça um novo link à academia.');
+        pedido = doc.data();
+        if (pedido.concluidoEm) return mensagem('✅ Cadastro já atualizado', 'Obrigado! OSS!');
+        let atual = {};
+        if (pedido.alunoId) atual = (await db.collection('alunos').doc(pedido.alunoId).get()).data() || {};
+        formulario(atual);
+    }
+
+    function formulario(atual) {
+        const campo = (id, rotulo, extra = '') => `<label for="${id}">${rotulo}</label><input id="${id}" ${extra}>`;
+        $('conteudo').innerHTML = '<h1>Atualizar endereço</h1><p id="ola"></p><form id="form">'
+            + campo('cep', 'CEP', 'inputmode="numeric" maxlength="9" required')
+            + campo('rua', 'Rua / Avenida', 'required')
+            + campo('numero', 'Número (use S/N se não tiver)', 'required')
+            + campo('complemento', 'Complemento (opcional)')
+            + campo('bairro', 'Bairro', 'required')
+            + campo('cidade', 'Cidade', 'required')
+            + campo('estado', 'Estado (UF)', 'maxlength="2" required')
+            + '<button id="salvar">Salvar</button><div id="erro"></div></form>';
+        $('ola').textContent = `Olá, ${pedido.nome}! Confira e complete os dados abaixo.`;
+        ['cep','rua','numero','complemento','bairro','cidade','estado'].forEach(k => $(k).value = atual[k] || '');
+        $('cep').addEventListener('change', async () => {
+            const e = await buscarCep($('cep').value);
+            if (e === false) { $('erro').textContent = 'CEP não encontrado. Confira os números.'; return; }
+            $('erro').textContent = '';
+            if (!e) return;
+            if (e.logradouro) $('rua').value = e.logradouro;
+            if (e.bairro) $('bairro').value = e.bairro;
+            $('cidade').value = e.localidade || $('cidade').value;
+            $('estado').value = e.uf || $('estado').value;
+        });
+        $('form').addEventListener('submit', salvar);
+    }
+
+    // Devolve o endereço, false se o CEP não existe, ou null se não deu para consultar
+    async function buscarCep(valor) {
+        const cep = valor.replace(/\D/g, '');
+        if (cep.length !== 8) return false;
+        try {
+            const d = await (await fetch(`https://viacep.com.br/ws/${cep}/json/`)).json();
+            return d.erro ? false : d;
+        } catch (e) { return null; }
+    }
+
+    async function salvar(ev) {
+        ev.preventDefault();
+        const v = k => $(k).value.trim();
+        const dados = { cep: v('cep').replace(/\D/g, ''), rua: v('rua'), numero: v('numero'), complemento: v('complemento'), bairro: v('bairro'), cidade: v('cidade'), estado: v('estado').toUpperCase() };
+        $('erro').textContent = '';
+        if (['rua','numero','bairro','cidade','estado'].some(k => !dados[k])) { $('erro').textContent = 'Preencha todos os campos obrigatórios.'; return; }
+        $('salvar').disabled = true; $('salvar').textContent = 'Salvando...';
+        try {
+            if (await buscarCep(dados.cep) === false) throw new Error('CEP não encontrado. Confira os números.');
+            // Primeiro o Asaas (é de lá que sai a nota); só marca como feito se ele aceitar
+            const r = await fetch(`/api/asaas?endpoint=customers/${pedido.asaasId}`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ postalCode: dados.cep, address: dados.rua, addressNumber: dados.numero, complement: dados.complemento, province: dados.bairro })
+            });
+            const d = await r.json().catch(() => ({}));
+            if (!r.ok || !d.id) throw new Error(d.errors?.[0]?.description || 'Não foi possível salvar. Tente de novo.');
+            if (pedido.alunoId) await db.collection('alunos').doc(pedido.alunoId).update(dados);
+            await db.collection('atualizacao_cadastro').doc(token).update({ concluidoEm: Date.now() });
+            mensagem('✅ Cadastro atualizado!', 'Obrigado! OSS!');
+        } catch (e) {
+            $('erro').textContent = e.message;
+            $('salvar').disabled = false; $('salvar').textContent = 'Salvar';
+        }
+    }
+
+    iniciar().catch(e => mensagem('Erro ao carregar', 'Verifique sua internet e abra o link de novo.'));
+</script>
+</body>
+</html>

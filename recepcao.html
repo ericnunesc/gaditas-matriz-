@@ -1135,7 +1135,42 @@ const rec = {
         ${(!titularNome && rec.podeFin()) ? `<button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${id}','${(a.nome||'').replace(/'/g,'\\\'')}')" >💰 Ver Financeiro</button>` : ''}
         ${a.telefone ? `<button class="btn btn-green btn-sm" onclick="window.open('https://wa.me/55${(a.telefone||'').replace(/\D/g,'')}','_blank')">💬 WhatsApp</button>` : ''}
         <button class="btn btn-ghost btn-sm" onclick="rec.editarAluno('${id}')">✏️ Editar</button>
+        ${a.status === 'trancado'
+          ? `<button class="btn btn-sm" style="background:#2563eb;color:#fff;border:none" onclick="rec.mudarTrancamento('${id}', false)">🔓 Reativar</button>`
+          : `<button class="btn btn-sm" style="background:#f59e0b;color:#fff;border:none" onclick="rec.mudarTrancamento('${id}', true)">🔒 Trancar</button>`}
       </div>`;
+  },
+
+  async mudarTrancamento(id, trancar) {
+    const aluno = this._allAlunos.find(a => a.id === id);
+    if (!aluno) return toast('Aguarde o carregamento dos alunos.', 'error');
+    const verbo = trancar ? 'Trancar' : 'Reativar';
+    const aviso = trancar
+      ? '\n\nO aluno ficará impedido de fazer check-in. A cobrança no Asaas não é cancelada: para isso, use "Cancelar Plano" no Financeiro.'
+      : '';
+    if (!confirm(`${verbo} a matrícula de ${aluno.nome}?${aviso}`)) return;
+
+    const alvos = [aluno];
+    const dependentes = this._allAlunos.filter(d => d.responsavelId === id &&
+      (trancar ? d.status !== 'trancado' && d.status !== 'inativo' : d.status === 'trancado'));
+    if (dependentes.length && confirm(
+      `${verbo} também os dependentes?\n\n${dependentes.map(d => '• ' + d.nome).join('\n')}\n\nOK = ${verbo.toLowerCase()} todos\nCancelar = somente ${aluno.nome}`
+    )) alvos.push(...dependentes);
+
+    const dados = trancar
+      ? { status: 'trancado', trancadoEm: Date.now(), trancadoMotivo: 'manual' }
+      : { status: 'ativo' };
+    try {
+      const batch = db.batch();
+      alvos.forEach(a => batch.update(db.collection('alunos').doc(a.id), dados));
+      await batch.commit();
+    } catch(e) { return toast('Erro: ' + e.message, 'error'); }
+
+    alvos.forEach(a => Object.assign(a, dados));
+    qs('stat-ativos').textContent = this._allAlunos.filter(a => a.status !== 'trancado' && a.status !== 'inativo').length;
+    this.buscarAlunos();
+    this.abrirFicha(id);
+    toast(`${alvos.length} matrícula(s) ${trancar ? 'trancada(s)' : 'reativada(s)'}.`, 'success');
   },
 
   _fichaItem(label, val) {

@@ -1,20 +1,28 @@
 // api/asaas.js
+// Só as operações que as telas do app realmente usam. O resto da conta Asaas
+// (transferências, chaves Pix, pagamento de contas, webhooks, saldo...) fica bloqueado.
+const ID = '[A-Za-z0-9_-]+';
+const PERMITIDO = {
+    GET:    ['customers', `customers/${ID}`, 'payments', `payments/${ID}`, `payments/${ID}/pixQrCode`, 'subscriptions'],
+    POST:   ['customers', `customers/${ID}`, 'payments', `payments/${ID}/receiveInCash`, `payments/${ID}/payWithCreditCard`, 'subscriptions', `subscriptions/${ID}`],
+    PUT:    [`customers/${ID}`],
+    DELETE: [`payments/${ID}`, `subscriptions/${ID}`],
+};
+
 export default async function handler(req, res) {
-    // 🛡️ CORREÇÃO DE OURO: Adicionado explicitamente 'access_token' nos cabeçalhos permitidos do CORS
-    res.setHeader('Access-Control-Allow-Credentials', true);
-    res.setHeader('Access-Control-Allow-Origin', '*');
-    res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS,PATCH,DELETE,POST,PUT');
-    res.setHeader('Access-Control-Allow-Headers', 'X-CSRF-Token, X-Requested-With, Accept, Accept-Version, Content-Length, Content-MD5, Content-Type, Date, X-Api-Version, access_token, Access_Token, ACCESS_TOKEN');
-
-    if (req.method === 'OPTIONS') {
-        res.status(200).end();
-        return;
-    }
-
+    // Sem cabeçalhos CORS: só as páginas do próprio app conseguem ler as respostas no navegador
     const { endpoint } = req.query;
 
-    if (!endpoint) {
+    if (typeof endpoint !== 'string' || !endpoint) {
         return res.status(400).json({ error: "O parâmetro 'endpoint' é obrigatório na requisição." });
+    }
+
+    // Comparação exata: barra também "../", "?" e outros truques dentro do endpoint
+    const rota = endpoint.replace(/^\//, '');
+    const liberado = (PERMITIDO[req.method] || []).some(p => new RegExp(`^${p}$`).test(rota));
+    if (!liberado) {
+        console.warn('Asaas bloqueado:', req.method, endpoint);
+        return res.status(403).json({ error: 'Operação não permitida.' });
     }
 
     const asaasApiKey = process.env.ASAAS_API_KEY;

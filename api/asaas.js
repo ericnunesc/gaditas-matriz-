@@ -3,8 +3,8 @@
 // (transferências, chaves Pix, pagamento de contas, webhooks, saldo...) fica bloqueado.
 const ID = '[A-Za-z0-9_-]+';
 const PERMITIDO = {
-    GET:    ['customers', `customers/${ID}`, 'payments', `payments/${ID}`, `payments/${ID}/pixQrCode`, 'subscriptions'],
-    POST:   ['customers', `customers/${ID}`, 'payments', `payments/${ID}/receiveInCash`, `payments/${ID}/payWithCreditCard`, 'subscriptions', `subscriptions/${ID}`],
+    GET:    ['customers', `customers/${ID}`, 'payments', `payments/${ID}`, `payments/${ID}/pixQrCode`, 'subscriptions', `subscriptions/\${ID}/invoiceSettings`],
+    POST:   ['customers', `customers/${ID}`, 'payments', `payments/${ID}/receiveInCash`, `payments/${ID}/payWithCreditCard`, 'subscriptions', `subscriptions/${ID}`, `subscriptions/${ID}/invoiceSettings`],
     PUT:    [`customers/${ID}`],
     DELETE: [`payments/${ID}`, `subscriptions/${ID}`],
 };

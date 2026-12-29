@@ -175,6 +175,19 @@ const GaditasPainelAdm = {
                 <div id="migrar-pix-resultado" style="margin-top:10px;"></div>
             </div>
 
+            <!-- ══ NOTA FISCAL AUTOMÁTICA ══ -->
+            <div class="card" style="background:#1e293b; border:1px solid #3b82f644; padding:15px; border-radius:12px; margin-top:4px;">
+                <div style="font-size:0.7rem; font-weight:800; color:#60a5fa; margin-bottom:8px; letter-spacing:0.5px;">
+                    <i class="fas fa-file-invoice"></i> NOTA FISCAL AUTOMÁTICA
+                </div>
+                <p style="font-size:0.68rem; color:#94a3b8; margin:0 0 10px 0;">Copia a configuração de nota de um cliente já pronto para as outras assinaturas ativas. Você confere antes de ativar.</p>
+                <button onclick="GaditasPainelAdm.ativarNotasAutomaticas()" id="btn-nf-auto"
+                    style="width:100%; padding:12px; background:#3b82f6; border:none; color:white; border-radius:8px; font-weight:800; cursor:pointer; font-size:0.82rem;">
+                    ATIVAR NOTA PARA TODOS
+                </button>
+                <div id="nf-auto-resultado" style="margin-top:10px;"></div>
+            </div>
+
             <!-- ══ MUDAR PLANO ══ -->
             <div id="fin-card-mudar-plano" class="card" style="background:#1e293b; border:1px solid #8b5cf644; padding:15px; border-radius:12px; margin-top:4px;">
                 <div class="fin-titulo" style="font-size:0.7rem; font-weight:800; color:#a78bfa; margin-bottom:14px; letter-spacing:0.5px;">
@@ -1775,6 +1788,131 @@ const GaditasPainelAdm = {
         } finally {
             if (btn) { btn.disabled = false; btn.innerHTML = '⚡ MIGRAR ASSINATURAS PARA PIX AGORA'; }
         }
+    },
+
+    // ── NOTA FISCAL AUTOMÁTICA: copia a configuração de uma assinatura já pronta para as demais ──
+    async ativarNotasAutomaticas() {
+        const btn = document.getElementById('btn-nf-auto');
+        const res = document.getElementById('nf-auto-resultado');
+        const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+        const aviso = t => { if (res) res.innerHTML = `<small style="color:#94a3b8;">${t}</small>`; };
+        const api = async (rota, opcoes) => {
+            const r = await fetch(`/api/asaas?endpoint=${rota}`, opcoes);
+            const d = await r.json().catch(() => ({}));
+            return { status: r.status, ok: r.ok, d, erro: d.errors?.[0]?.description || d.error || `erro ${r.status}` };
+        };
+        const nomes = {};
+        const nomeDe = async id => nomes[id] || (nomes[id] = (await api(`customers/${id}`)).d.name || id);
+        if (btn) btn.disabled = true;
+
+        try {
+            aviso('⏳ Buscando assinaturas ativas...');
+            const assinaturas = [];
+            for (let offset = 0; ; offset += 100) {
+                const r = await api(`subscriptions&status=ACTIVE&limit=100&offset=${offset}`);
+                if (!r.ok) throw new Error(r.erro);
+                assinaturas.push(...(r.d.data || []));
+                if (!r.d.hasMore) break;
+            }
+
+            const prontas = [], faltam = [], falhas = [];
+            for (let i = 0; i < assinaturas.length; i++) {
+                aviso(`⏳ Verificando notas: ${i + 1} de ${assinaturas.length}...`);
+                const s = assinaturas[i];
+                const r = await api(`subscriptions/${s.id}/invoiceSettings`);
+                if (r.ok) prontas.push({ s, cfg: r.d });
+                else if (r.status === 404) faltam.push(s);
+                else falhas.push({ s, erro: r.erro });
+            }
+
+            if (!prontas.length) { aviso('⚠️ Nenhuma assinatura está configurada. Configure um cliente no Asaas e toque no botão de novo.'); return; }
+            if (!faltam.length) { aviso(`✅ Nada a fazer: ${prontas.length} já configurada(s)${falhas.length ? `, ${falhas.length} não puderam ser verificadas` : ''}.`); return; }
+
+            // Modelos diferentes entre si: o admin escolhe qual copiar
+            const modelos = new Map();
+            prontas.forEach(p => {
+                const corpo = this._corpoNota(p.cfg);
+                const chave = JSON.stringify(corpo);
+                if (!modelos.has(chave)) modelos.set(chave, { corpo, s: p.s, qtd: 0 });
+                modelos.get(chave).qtd++;
+            });
+            const lista = [...modelos.values()].sort((a, b) => b.qtd - a.qtd);
+            let modelo = lista[0];
+            if (lista.length > 1) {
+                const linhas = [];
+                for (let i = 0; i < lista.length; i++) {
+                    const m = lista[i];
+                    linhas.push(`${i + 1}. ${await nomeDe(m.s.customer)} — ${m.corpo.municipalServiceName || m.corpo.municipalServiceCode || 'serviço'}, ISS ${m.corpo.taxes?.iss}% (${m.qtd} assinatura(s))`);
+                }
+                const n = parseInt(prompt(`Há configurações diferentes. Qual copiar?\n\n${linhas.join('\n')}`, '1'));
+                modelo = lista[n - 1];
+                if (!modelo) { aviso('Cancelado. Nada foi alterado.'); return; }
+            }
+
+            const c = modelo.corpo;
+            const quando = {
+                ON_PAYMENT_CONFIRMATION: 'quando o pagamento for confirmado',
+                ON_PAYMENT_DUE_DATE: 'no vencimento',
+                BEFORE_PAYMENT_DUE_DATE: `${c.daysBeforeDueDate} dias antes do vencimento`,
+                ON_DUE_DATE_MONTH: 'no 1º dia do mês do vencimento',
+                ON_NEXT_MONTH: 'no 1º dia do mês seguinte'
+            }[c.effectiveDatePeriod] || c.effectiveDatePeriod;
+
+            const ok = confirm(
+                `MODELO: ${await nomeDe(modelo.s.customer)}\n` +
+                `Serviço: ${c.municipalServiceName || c.municipalServiceCode || c.municipalServiceId}\n` +
+                `ISS: ${c.taxes?.iss}%${c.taxes?.retainIss ? ' (retido)' : ''}\n` +
+                `Emissão: ${quando}\n\n` +
+                `Já configuradas: ${prontas.length}\n` +
+                `Vão receber esta configuração: ${faltam.length}\n\nAtivar agora?`);
+            if (!ok) { aviso('Cancelado. Nada foi alterado.'); return; }
+
+            let feitas = 0;
+            for (let i = 0; i < faltam.length; i++) {
+                aviso(`⏳ Ativando: ${i + 1} de ${faltam.length}...`);
+                const s = faltam[i];
+                const r = await api(`subscriptions/${s.id}/invoiceSettings`, {
+                    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(c)
+                });
+                if (r.ok) feitas++;
+                else {
+                    falhas.push({ s, erro: r.erro });
+                    // Erro já na primeira tentativa costuma ser do modelo ou da conta: não insiste nas demais
+                    if (i === 0) break;
+                }
+            }
+
+            let html = `<div style="background:#064e3b;border:1px solid #10b981;border-radius:8px;padding:10px;font-size:0.75rem;color:#34d399;">✅ Nota automática ativada em ${feitas} de ${faltam.length} assinatura(s).</div>`;
+            if (falhas.length) {
+                const linhas = [];
+                for (const f of falhas) linhas.push(`${esc(await nomeDe(f.s.customer))}: ${esc(f.erro)}`);
+                html += `<div style="background:#4c0519;border:1px solid #f43f5e;border-radius:8px;padding:10px;margin-top:6px;font-size:0.65rem;color:#fda4af;">⚠️ Com erro:<br>${linhas.join('<br>')}</div>`;
+            }
+            if (res) res.innerHTML = html;
+        } catch (e) {
+            aviso(`❌ Erro: ${esc(e.message)}`);
+        } finally {
+            if (btn) btn.disabled = false;
+        }
+    },
+
+    // Converte a resposta da consulta no formato que o Asaas aceita na gravação
+    _corpoNota(cfg) {
+        const limpo = o => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== null && v !== undefined && v !== ''));
+        const taxes = { ...(cfg.taxes || {}) };
+        ['pisCofinsRetentionType', 'stateIbs', 'stateIbsValue', 'municipalIbs', 'municipalIbsValue', 'cbs', 'cbsValue'].forEach(k => delete taxes[k]);
+        const periodo = cfg.effectiveDatePeriod || cfg.invoiceCreationPeriod;
+        return limpo({
+            municipalServiceId: cfg.municipalServiceId,
+            municipalServiceCode: cfg.municipalServiceId ? null : cfg.municipalServiceCode,
+            municipalServiceName: cfg.municipalServiceName,
+            effectiveDatePeriod: periodo,
+            daysBeforeDueDate: periodo === 'BEFORE_PAYMENT_DUE_DATE' ? cfg.daysBeforeDueDate : null,
+            receivedOnly: cfg.receivedOnly,
+            deductions: cfg.deductions,
+            observations: cfg.observations,
+            taxes: limpo(taxes)
+        });
     },
 
     async enviarPushInadimplentes() {

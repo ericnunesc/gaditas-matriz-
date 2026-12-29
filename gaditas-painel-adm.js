@@ -1992,16 +1992,22 @@ const GaditasPainelAdm = {
             const abertos = lista.filter(p => p.faltas.length).length;
             res.innerHTML = `<div style="font-size:0.72rem;color:#fbbf24;font-weight:800;margin-bottom:8px;">${abertos} cadastro(s) pendente(s)</div>` + lista.map((p, i) => {
                 const feito = !p.faltas.length;
-                const situacao = feito ? '✅ Atualizado pelo aluno' : p.faltas.join(' · ') + (p.pedido ? ' · link já enviado' : '');
-                return `<button ${feito ? 'disabled' : `onclick="GaditasPainelAdm.enviarLinkCadastro(${i})"`} style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px;background:#0f172a;border:1px solid ${feito ? '#10b98155' : '#334155'};border-radius:8px;cursor:${feito ? 'default' : 'pointer'};">
+                const situacao = feito ? '✅ Atualizado pelo aluno' : p.faltas.join(' · ');
+                const marca = !feito && p.pedido ? this._marcaEnvio(p.pedido) : '';
+                return `<button id="cad-pend-${i}" ${feito ? 'disabled' : `onclick="GaditasPainelAdm.enviarLinkCadastro(${i})"`} style="display:block;width:100%;text-align:left;margin-bottom:6px;padding:10px;background:${marca ? '#172554' : '#0f172a'};border:1px solid ${feito ? '#10b98155' : marca ? '#3b82f6' : '#334155'};border-radius:8px;cursor:${feito ? 'default' : 'pointer'};">
                     <span style="display:block;color:#e2e8f0;font-size:0.78rem;font-weight:700;">${esc(p.nome)}</span>
-                    <span style="display:block;color:${feito ? '#34d399' : '#94a3b8'};font-size:0.62rem;">${situacao}</span></button>`;
+                    <span style="display:block;color:${feito ? '#34d399' : '#94a3b8'};font-size:0.62rem;">${situacao}</span><span class="cad-marca" style="display:block;color:#60a5fa;font-size:0.65rem;font-weight:800;">${marca}</span></button>`;
             }).join('');
         } catch (e) {
             aviso(`❌ Erro: ${esc(e.message)}`);
         } finally {
             if (btn) btn.disabled = false;
         }
+    },
+
+    _marcaEnvio(pedido) {
+        const quando = new Date(pedido.enviadoEm || pedido.criadoEm);
+        return `📤 Enviado em ${quando.toLocaleDateString('pt-BR', { day: '2-digit', month: '2-digit' })} às ${quando.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' })}`;
     },
 
     async enviarLinkCadastro(i) {
@@ -2022,6 +2028,16 @@ const GaditasPainelAdm = {
             const fone = p.telefone.length <= 11 ? '55' + p.telefone : p.telefone;
             const url = `https://wa.me/${fone}?text=${encodeURIComponent(texto)}`;
             if (janela) janela.location.href = url; else location.href = url;
+
+            // Marca para o admin saber em quem já tocou
+            p.pedido.enviadoEm = Date.now();
+            const item = document.getElementById(`cad-pend-${i}`);
+            if (item) {
+                item.style.background = '#172554';
+                item.style.borderColor = '#3b82f6';
+                item.querySelector('.cad-marca').textContent = this._marcaEnvio(p.pedido);
+            }
+            await db.collection('atualizacao_cadastro').doc(p.pedido.token).update({ enviadoEm: p.pedido.enviadoEm });
         } catch (e) {
             janela?.close();
             alert('Erro ao gerar o link: ' + e.message);

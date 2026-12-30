@@ -1503,6 +1503,7 @@ const auth = {
                 if (d.lutoAtivo != null) this.adminCreds.lutoAtivo = d.lutoAtivo;
                 if (d.lutoNome)      this.adminCreds.lutoNome      = d.lutoNome;
                 if (d.lutoAdicional) this.adminCreds.lutoAdicional = d.lutoAdicional;
+                if (d.datasComemorativas) this.adminCreds.datasComemorativas = d.datasComemorativas;
                 if (d.linkExtraFin)  this.adminCreds.linkExtraFin  = d.linkExtraFin;
                 if (d.grupoWhatsApp != null) this.adminCreds.grupoWhatsApp = d.grupoWhatsApp;
             }
@@ -1638,7 +1639,7 @@ const auth = {
         // Exibe faixa/grau no cabeçalho (só para alunos)
         this._renderFaixaHeader();
         // Banner de luto (visível para todos)
-        setTimeout(() => academia._renderBannerLuto(), 200);
+        setTimeout(() => { academia._renderBannerLuto(); datasComemorativas.render(); }, 200);
         ui.configurarVisao();
         if (auth.role === 'financeiro') {
             if (auth.podeFin()) {
@@ -8855,6 +8856,8 @@ Ele voltará a ser aluno normal.`)) return;
                     <input type="text" id="cfg-luto-adicional" value="${auth.adminCreds?.lutoAdicional || ''}" placeholder="Ex: Pai do aluno Fulano de Tal"
                         style="${inp} margin-bottom:0;"/>
                 </div>
+                <!-- DATAS COMEMORATIVAS (datas-comemorativas.js) -->
+                ${datasComemorativas.htmlConfig()}
                 <!-- IDIOMA PADRÃO DO APP -->
                 <div style="background:#0f172a;border:1px solid #38bdf844;border-radius:10px;padding:14px;margin-top:12px;">
                     <div style="font-size:0.75rem;font-weight:800;color:#e2e8f0;margin-bottom:4px;">🌐 IDIOMA PADRÃO DO APP</div>
@@ -9076,7 +9079,7 @@ Ele voltará a ser aluno normal.`)) return;
         const lutoNome     = document.getElementById('cfg-luto-nome')?.value.trim() || '';
         const lutoAdicional = document.getElementById('cfg-luto-adicional')?.value.trim() || '';
         const grupoWhatsApp = document.getElementById('cfg-grupo-whatsapp')?.value.trim() || '';
-        const dados = { nome, user, faixa, grau, permitirKidsComAdultos: permitirKids, nascimentoMestre, lutoAtivo, lutoNome, lutoAdicional, grupoWhatsApp };
+        const dados = { nome, user, faixa, grau, permitirKidsComAdultos: permitirKids, nascimentoMestre, lutoAtivo, lutoNome, lutoAdicional, grupoWhatsApp, datasComemorativas: datasComemorativas.lerConfig() };
         if (pass1) dados.pass = pass1;
         try {
             await db.collection('configuracoes').doc('admin_config').set(dados, { merge: true });
@@ -9092,7 +9095,9 @@ Ele voltará a ser aluno normal.`)) return;
             auth.adminCreds.lutoNome      = lutoNome;
             auth.adminCreds.lutoAdicional = lutoAdicional;
             auth.adminCreds.grupoWhatsApp = grupoWhatsApp;
+            auth.adminCreds.datasComemorativas = dados.datasComemorativas;
             academia._renderBannerLuto();
+            datasComemorativas.render();
             if (auth.currentUser?.id === 'admin') {
                 auth.currentUser.nome  = nome;
                 auth.currentUser.faixa = faixa;

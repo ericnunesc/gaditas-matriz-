@@ -1890,8 +1890,9 @@ const GaditasPainelAdm = {
                 if (r.ok) feitas++;
                 else {
                     falhas.push({ s, erro: r.erro });
-                    // Erro já na primeira tentativa costuma ser do modelo ou da conta: não insiste nas demais
-                    if (i === 0) break;
+                    // Cadastro do cliente com problema (endereço, CEP, CPF): pula e segue para o próximo.
+                    // Outro erro antes de qualquer sucesso costuma ser do modelo ou da conta: não insiste nas demais
+                    if (!feitas && !/cliente|endere[cç]o|\bcep\b|\bcpf\b/i.test(r.erro)) break;
                 }
             }
 

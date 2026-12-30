@@ -397,7 +397,10 @@ input,select{font-family:inherit}
         <button class="btn btn-sm btn-ghost" data-filtro="jj-kids" onclick="rec.filtrarModalidade('jj-kids')">🧒 Jiu-Jitsu Kids</button>
         <button class="btn btn-sm btn-ghost" data-filtro="muaythai" onclick="rec.filtrarModalidade('muaythai')">🥊 Muay Thai</button>
       </div>
-      <div id="alunos-total" style="font-size:0.72rem;color:var(--sub);margin-bottom:8px"></div>
+      <div id="alunos-situacao" style="display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;padding-top:10px;border-top:1px solid var(--border)">
+        <button class="btn btn-sm btn-green" data-situacao="ativos" onclick="rec.filtrarSituacao('ativos')">Ativos</button>
+        <button class="btn btn-sm btn-ghost" data-situacao="trancados" onclick="rec.filtrarSituacao('trancados')">Trancados / inativos</button>
+      </div>
 
       <div id="alunos-lista">
         <div class="empty"><div class="empty-icon">🔍</div><div class="empty-text">Digite para buscar um aluno</div></div>
@@ -1053,13 +1056,35 @@ const rec = {
   buscarAlunos() {
     const q = qs('aluno-search').value.trim().toLowerCase();
     const lista = qs('alunos-lista');
-    const res = this._allAlunos.filter(a =>
+    const achados = this._allAlunos.filter(a =>
       this._passaFiltro(a) &&
       (!q || (a.nome||'').toLowerCase().includes(q) || (a.email||'').toLowerCase().includes(q))
     ).sort((a,b)=>(a.nome||'').localeCompare(b.nome||'','pt'));
 
-    qs('alunos-total').textContent = `${res.length} aluno(s)`;
-    this._renderListaAlunos(lista, res);
+    const parado = a => a.status === 'trancado' || a.status === 'inativo';
+    const grupos = { ativos: achados.filter(a => !parado(a)), trancados: achados.filter(parado) };
+    const rotulos = { ativos: '✅ Ativos', trancados: '🔒 Trancados / inativos' };
+    const atual = this._filtroSituacao;
+    qs('alunos-situacao').querySelectorAll('button').forEach(b => {
+      const k = b.dataset.situacao;
+      b.textContent = `${rotulos[k]} (${grupos[k].length})`;
+      b.className = 'btn btn-sm ' + (k !== atual ? 'btn-ghost' : k === 'ativos' ? 'btn-green' : 'btn-primary');
+    });
+    this._renderListaAlunos(lista, grupos[atual]);
+
+    // Busca sem resultado aqui, mas com aluno do outro lado: oferece trocar
+    const outro = atual === 'ativos' ? 'trancados' : 'ativos';
+    if (!grupos[atual].length && grupos[outro].length) {
+      lista.innerHTML = `<div class="empty"><div class="empty-icon">😶</div><div class="empty-text">Nenhum aluno ${atual === 'ativos' ? 'ativo' : 'trancado ou inativo'} encontrado</div>
+        <button class="btn btn-secondary btn-sm" style="margin-top:10px" onclick="rec.filtrarSituacao('${outro}')">Ver ${grupos[outro].length} em ${outro === 'ativos' ? 'Ativos' : 'Trancados / inativos'}</button></div>`;
+    }
+  },
+
+  _filtroSituacao: 'ativos',
+
+  filtrarSituacao(situacao) {
+    this._filtroSituacao = situacao;
+    this.buscarAlunos();
   },
 
   _filtroModalidade: 'todos',

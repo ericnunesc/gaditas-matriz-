@@ -1499,9 +1499,13 @@ const rec = {
     Object.values(alunos).filter(a => a.role === 'professor').forEach(a => novo(a.id, a.nome, a.valorPorAluno, a.telefone));
 
     Object.values(alunos).filter(a => a.status !== 'trancado').forEach(a => {
-      Object.values(a.professoresMod || {}).forEach(v => {
+      Object.entries(a.professoresMod || {}).forEach(([mod, v]) => {
         const p = v?.id && profs[v.id];
-        if (p) (pagou(alunos[a.responsavelId]) || pagou(a) ? p.pagaram : p.abertos).push(a.nome || '—');
+        if (!p) return;
+        // Kids = até 15 anos pelo ano de nascimento, como no resto do app
+        const idade = a.nascimento ? ano - new Date(a.nascimento).getFullYear() : 99;
+        const turma = mod === 'muaythai' ? 'muaythai' : idade <= 15 ? 'kids' : 'adulto';
+        (pagou(alunos[a.responsavelId]) || pagou(a) ? p.pagaram : p.abertos).push({ nome: a.nome || '—', turma });
       });
     });
 
@@ -1523,13 +1527,19 @@ const rec = {
     }).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
   },
 
+  // Alunos do professor separados por turma; só devolve as turmas em que ele tem aluno
+  _turmasProfessor(p) {
+    const da = (lista, turma) => lista.filter(a => a.turma === turma).map(a => a.nome).sort((a, b) => a.localeCompare(b));
+    return [['adulto', '🥋 Adulto'], ['kids', '🧒 Kids'], ['muaythai', '🥊 Muay Thai']]
+      .map(([k, titulo]) => ({ titulo, pagaram: da(p.pagaram, k), abertos: da(p.abertos, k) }))
+      .filter(t => t.pagaram.length || t.abertos.length);
+  },
+
   // Link do WhatsApp com o resumo do professor; sem telefone no cadastro, o WhatsApp pede o contato
   _waProfessor(p, mes) {
     const lista = (titulo, itens) => itens.length ? `\n\n*${titulo} (${itens.length})*\n${itens.map(i => '• ' + i).join('\n')}` : '';
-    const ordem = nomes => [...nomes].sort((a, b) => a.localeCompare(b));
     const texto = `💵 *Comissão — ${mes}*\n\nOlá, ${p.nome.trim().split(' ')[0]}!`
-      + lista('✅ Pagaram', ordem(p.pagaram))
-      + lista('⏳ Não pagaram', ordem(p.abertos))
+      + this._turmasProfessor(p).map(t => `\n\n*━━ ${t.titulo.toUpperCase()} ━━*` + lista('✅ Pagaram', t.pagaram) + lista('⏳ Não pagaram', t.abertos)).join('')
       + lista('🔄 Substituições', p.subs.map(s => `${s.turma || 'Aula'} · ${fmtDate(s.data)} · ${fmt(s.valor)}`))
       + `\n\n${p.pagaram.length} aluno(s) × ${fmt(p.valor)} = ${fmt(p.comissao)}`
       + (p.subs.length ? `\nSubstituições: ${fmt(p.totalSubs)}` : '')
@@ -1562,8 +1572,9 @@ const rec = {
               <span style="display:block;font-size:0.72rem;color:var(--sub)">${p.pagaram.length} aluno(s) pagaram × ${fmt(p.valor)}${p.subs.length ? ` + ${p.subs.length} substituição(ões)` : ''}</span></span>
             <span style="font-size:1.1rem;font-weight:900;color:var(--accent);white-space:nowrap">${fmt(p.total)} ▾</span>
           </summary>
-          ${nomes('✅ Pagaram', 'var(--green)', p.pagaram)}
-          ${nomes('⏳ Em aberto', 'var(--red)', p.abertos)}
+          ${this._turmasProfessor(p).map(t => `<div style="margin-top:12px;border:1px solid var(--border);border-radius:10px;padding:10px 12px;background:var(--surface)">
+            <div style="display:flex;justify-content:space-between;font-weight:800;font-size:0.85rem"><span>${t.titulo}</span><span style="color:var(--sub);font-size:0.72rem">${t.pagaram.length} de ${t.pagaram.length + t.abertos.length} pagaram</span></div>
+            ${nomes('✅ Pagaram', 'var(--green)', t.pagaram)}${nomes('⏳ Em aberto', 'var(--red)', t.abertos)}</div>`).join('')}
           ${nomes('🔄 Substituições', 'var(--blue)', p.subs.map(s => `${s.turma || 'Aula'} · ${fmtDate(s.data)} · ${fmt(s.valor)}`))}
         </details>
         <a class="btn btn-green btn-sm" style="display:inline-block;margin-top:12px;text-decoration:none" target="_blank" rel="noopener" href="${this._waProfessor(p, qs('prof-mes').textContent)}">💬 Enviar pelo WhatsApp</a>

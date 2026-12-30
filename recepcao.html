@@ -1174,10 +1174,11 @@ const rec = {
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:16px">
         ${this._fichaItem('📱 Telefone', a.telefone||'—')}
         ${this._fichaItem('🎂 Idade', idade)}
-        ${this._fichaItem('🥋 Modalidade', a.modalidade||'—')}
+        ${this._fichaItem('🥋 Modalidade', this._nomesMod[a.modalidade||'jiujitsu'] || a.modalidade)}
         ${this._fichaItem('📌 CPF', a.cpf||'—')}
         ${this._fichaItem('📅 Data de adesão', `<input type="date" class="form-input" value="${this._dataAdesao(a)}" onchange="rec.salvarAdesao('${id}', this.value)">`)}
       </div>
+      ${this._htmlHistorico(a)}
       <hr class="divider">
       <div style="display:flex;gap:8px;flex-wrap:wrap">
         ${(!titularNome && rec.podeFin()) ? `<button class="btn btn-secondary btn-sm" onclick="rec.abrirFinAluno('${id}','${(a.nome||'').replace(/'/g,'\\\'')}')" >💰 Ver Financeiro</button>` : ''}
@@ -1187,6 +1188,41 @@ const rec = {
           ? `<button class="btn btn-sm" style="background:#2563eb;color:#fff;border:none" onclick="rec.mudarTrancamento('${id}', false)">🔓 Reativar</button>`
           : `<button class="btn btn-sm" style="background:#f59e0b;color:#fff;border:none" onclick="rec.mudarTrancamento('${id}', true)">🔒 Trancar</button>`}
       </div>`;
+  },
+
+  _nomesMod: { jiujitsu: 'Jiu-Jitsu', muaythai: 'Muay Thai', ambos: 'Jiu-Jitsu e Muay Thai' },
+
+  // Histórico do aluno (só leitura): mudanças de modalidade e graduações, gravadas pelo app (main.js)
+  _htmlHistorico(a) {
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+    const chave = h => (h.data || '').split('/').reverse().join('');
+    const recentes = l => (l || []).map((h, i) => ({ h, i })).sort((x, y) => chave(y.h).localeCompare(chave(x.h)) || y.i - x.i).map(x => x.h);
+    const frases = {
+      'ambos>jiujitsu':    'Saiu do Muay Thai e ficou só no Jiu-Jitsu',
+      'ambos>muaythai':    'Saiu do Jiu-Jitsu e ficou só no Muay Thai',
+      'muaythai>jiujitsu': 'Migrou do Muay Thai para o Jiu-Jitsu',
+      'jiujitsu>muaythai': 'Migrou do Jiu-Jitsu para o Muay Thai',
+      'jiujitsu>ambos':    'Começou o Muay Thai e passou a fazer as duas',
+      'muaythai>ambos':    'Começou o Jiu-Jitsu e passou a fazer as duas'
+    };
+    const linha = (cor, texto, detalhe, data) => `<div style="display:flex;justify-content:space-between;gap:10px;background:#fff;border:1px solid var(--border);border-left:3px solid ${cor};border-radius:6px;padding:8px 10px;margin-top:6px">
+      <div><div style="font-size:0.8rem;font-weight:700">${esc(texto)}</div>${detalhe ? `<div style="font-size:0.7rem;color:var(--sub)">${esc(detalhe)}</div>` : ''}</div>
+      <div style="font-size:0.72rem;color:var(--sub);white-space:nowrap">${esc(data || '—')}</div></div>`;
+    const bloco = (titulo, itens, vazio) => `<div style="font-size:0.72rem;font-weight:800;color:var(--sub);margin-top:12px">${titulo}</div>${itens.join('') || `<div style="font-size:0.75rem;color:var(--muted);margin-top:4px">${vazio}</div>`}`;
+
+    const mudancas = recentes(a.historicoModalidade).map(h => {
+      const grad = h.para === 'jiujitsu' && h.faixaMT ? `Graduação no Muay Thai: ${h.faixaMT}`
+        : h.para === 'muaythai' && h.faixa ? `Graduação no Jiu-Jitsu: ${h.faixa}${h.grau > 0 ? ` ${h.grau}º grau` : ''}` : '';
+      return linha('var(--blue)', frases[`${h.de}>${h.para}`] || 'Mudou de modalidade', [grad, h.professor && `Professor: ${h.professor}`].filter(Boolean).join(' · '), h.data);
+    });
+    const graduacoes = recentes(a.historicoGraduacao).map(g => g.modalidade === 'muaythai'
+      ? linha('var(--red)', `🥊 ${g.faixaMT || g.faixa || '—'}`, 'Muay Thai', g.data)
+      : linha('var(--accent)', `🥋 ${g.faixa || '—'}${g.grau > 0 ? ` · ${g.grau}º grau` : ''}`, 'Jiu-Jitsu', g.data));
+    return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px">
+      <div style="font-size:0.82rem;font-weight:800">📜 Histórico do aluno</div>
+      ${bloco('🔄 Mudanças de modalidade', mudancas, 'Nenhuma mudança registrada.')}
+      ${bloco('🎖️ Graduações', graduacoes, 'Nenhuma graduação registrada.')}
+    </div>`;
   },
 
   async mudarTrancamento(id, trancar) {

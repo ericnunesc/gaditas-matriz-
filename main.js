@@ -4722,7 +4722,7 @@ const academia = {
                     ${telLimpo ? `<button onclick="academia.abrirWhatsappBusiness('${telLimpo}')" title="WhatsApp" style="background:#064e3b;border:none;color:#25d366;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fab fa-whatsapp"></i></button>` : ''}
                     ${(telLimpo && auth.adminCreds?.grupoWhatsApp) ? `<button onclick="academia.convidarGrupoWhatsApp('${telLimpo}','${a.nome.replace(/'/g,"\\'")}')" title="Convidar para grupo" style="background:#064e3b;border:1px solid #25d366;color:#25d366;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;white-space:nowrap;"><i class="fab fa-whatsapp"></i> Grupo</button>` : ''}
                     <button onclick="academia.verFichaSaudeAluno('${doc.id}', '${a.nome.replace(/'/g, "\\'")}')" title="Ficha de Saúde" style="background:#0c2344;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-notes-medical"></i></button>
-                    <button onclick="graduacaoHistorico.abrirModal('${doc.id}')" title="Graduações" style="background:#1e1040;border:none;color:#a78bfa;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-medal"></i></button>
+                    <button onclick="graduacaoHistorico.abrirModal('${doc.id}')" title="Histórico: graduações e modalidades" style="background:#1e1040;border:1px solid #7c3aed;color:#a78bfa;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.65rem;font-weight:700;"><i class="fas fa-medal"></i> Histórico</button>
                     <button onclick="avaliacaoFisica.abrirMenu('${doc.id}')" title="Avaliação Física" style="background:#0c2a1a;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-chart-line"></i></button>
                     ${auth.podeFin() ? `<button onclick="academia.verFinanceiroAluno('${doc.id}', '${a.nome.replace(/'/g, "\\'")}')" title="Financeiro" style="background:#064e3b;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-dollar-sign"></i></button>` : ''}
                     ${isAdmin ? (() => {
@@ -5876,6 +5876,8 @@ const academia = {
                     </span>
                 </label>
             </div>` : ''}
+
+            <button onclick="graduacaoHistorico.abrirModal('${id}')" style="width:100%; margin-top:16px; padding:11px; background:#1e1040; border:1px solid #7c3aed; color:#a78bfa; border-radius:10px; font-weight:800; cursor:pointer; font-size:0.75rem;">📜 VER HISTÓRICO (GRADUAÇÕES E MODALIDADES)</button>
 
             <div style="display:flex; gap:8px; margin-top:20px;">
                 ${isAdmin ? `<button onclick="academia._meSalvar('${id}')" style="flex:2; padding:13px; background:#3b82f6; border:none; color:white; border-radius:10px; font-weight:800; cursor:pointer; font-size:0.85rem;">💾 SALVAR ALTERAÇÕES</button>` : ''}

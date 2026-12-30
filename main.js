@@ -5752,11 +5752,11 @@ const academia = {
             } catch(e) { console.error(e); }
         }
         const antes = (await db.collection('alunos').doc(id).get()).data();
-        historicoModalidade.anotar(antes, dados);
+        const avisoProf = historicoModalidade.anotar(antes, dados);
         await db.collection('alunos').doc(id).update(dados);
         document.getElementById('modal-editar-atleta')?.remove();
         const avisoAsaas = GaditasFiltros.enderecoMudou(antes, dados) ? '\n\n' + await GaditasFiltros.avisoEnderecoAsaas(id) : '';
-        alert('✅ Atleta salvo!' + avisoAsaas);
+        alert('✅ Atleta salvo!' + avisoProf + avisoAsaas);
         this.renderAlunos();
     },
 
@@ -6487,12 +6487,13 @@ Ele voltará a ser aluno normal.`)) return;
                 dados.historicoLeoes = historicoLeoes;
             } catch (err) { console.error(err); }
         }
+        let avisoProf = '';
         if(id) {
             // Se a faixa ou grau mudou, o aluno foi graduado — limpa convocação e marca celebração
             try {
                 const docAtual = await db.collection("alunos").doc(id).get();
                 const dadosAtuais = docAtual.data() || {};
-                historicoModalidade.anotar(dadosAtuais, dados);
+                avisoProf = historicoModalidade.anotar(dadosAtuais, dados);
                 const faixaMudou   = dados.faixa  !== undefined && dadosAtuais.faixa  !== dados.faixa;
                 const grauMudou    = dados.grau   !== undefined && dadosAtuais.grau   !== dados.grau;
                 const faixaMTMudou = dados.faixaMT !== undefined && dadosAtuais.faixaMT !== dados.faixaMT;
@@ -6537,7 +6538,7 @@ Ele voltará a ser aluno normal.`)) return;
         } else {
             await db.collection("alunos").add({...dados, aulas: 0, historico: [], historicoLeoes: []});
         }
-        alert("Atleta salvo!"); this.limparAl(); this.renderAlunos(); academia.carregarConquistas();
+        alert("Atleta salvo!" + avisoProf); this.limparAl(); this.renderAlunos(); academia.carregarConquistas();
       } catch(err) {
         console.error('salvarAluno erro:', err);
         alert('Erro ao salvar atleta: ' + err.message);
@@ -20194,15 +20195,26 @@ const historicoModalidade = {
 
     // Chamado antes de gravar a ficha: se a modalidade mudou, acrescenta o registro em `dados`.
     // Guarda também a graduação da época, porque a ficha zera a da modalidade que o aluno deixou.
+    // Desvincula o professor da modalidade deixada; o próximo é escolhido à mão pelo admin.
+    // Devolve o aviso sobre professores para mostrar ao salvar.
     anotar(antes, dados) {
         const de = antes?.modalidade || 'jiujitsu', para = dados.modalidade;
-        if (!antes || !para || de === para) return;
+        if (!antes || !para || de === para) return '';
+        const fica = mod => para === 'ambos' || para === mod;
+        const rotulo = { jiujitsu: 'Jiu-Jitsu', muaythai: 'Muay Thai' };
+        const vinculos = antes.professoresMod || {};
+        const saem = Object.keys(vinculos).filter(m => vinculos[m]?.id && !fica(m));
+        if (saem.length) dados.professoresMod = Object.fromEntries(Object.entries(vinculos).map(([m, v]) => [m, fica(m) ? v : null]));
         dados.historicoModalidade = [...(antes.historicoModalidade || []), {
             de, para, data: new Date().toLocaleDateString('pt-BR'),
             faixa: de !== 'muaythai' ? (antes.faixa || '') : '',
             grau: de !== 'muaythai' ? (antes.grau || 0) : 0,
-            faixaMT: de !== 'jiujitsu' ? (antes.faixaMT || '') : ''
+            faixaMT: de !== 'jiujitsu' ? (antes.faixaMT || '') : '',
+            professor: saem.map(m => vinculos[m].nome || '').filter(Boolean).join(', ')
         }];
+        const semProf = Object.keys(rotulo).filter(m => fica(m) && !vinculos[m]?.id);
+        return saem.map(m => `\n\n👨‍🏫 Professor de ${rotulo[m]} desvinculado: ${vinculos[m].nome || '—'}.`).join('')
+            + (semProf.length ? `\n\n⚠️ Falta escolher o professor de ${semProf.map(m => rotulo[m]).join(' e de ')}. Na lista de alunos, toque no botão laranja com o ícone de professor.` : '');
     },
 
     frase(h) {
@@ -20239,6 +20251,7 @@ const historicoModalidade = {
                     <div>
                         <div style="font-size:0.76rem;font-weight:700;color:#e2e8f0;">${this.frase(h)}</div>
                         ${this.graduacaoDeixada(h) ? `<div style="font-size:0.66rem;color:#94a3b8;margin-top:3px;">${this.graduacaoDeixada(h)}</div>` : ''}
+                        ${h.professor ? `<div style="font-size:0.66rem;color:#94a3b8;margin-top:3px;">Professor: ${h.professor}</div>` : ''}
                         <div style="font-size:0.66rem;color:#94a3b8;margin-top:3px;">📅 ${h.data || '—'}</div>
                     </div>
                     ${isAdmin ? `<button onclick="historicoModalidade.excluir('${alunoId}',${h.i})" style="background:#2a0808;border:1px solid #7f1d1d;color:#f87171;border-radius:8px;padding:6px 10px;font-size:0.65rem;cursor:pointer;flex-shrink:0;">🗑️</button>` : ''}

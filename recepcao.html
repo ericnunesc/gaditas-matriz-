@@ -161,6 +161,13 @@ input,select{font-family:inherit}
   .tbl th,.tbl td{font-size:0.68rem;padding:6px 8px}
 }
 
+/* SANFONA */
+.sanfona{margin-top:12px}
+.sanfona summary{display:flex;justify-content:space-between;align-items:center;cursor:pointer;list-style:none;background:#fff;border:1px solid var(--border2);border-radius:8px;padding:11px 12px;font-size:0.78rem;font-weight:800;color:var(--text)}
+.sanfona summary::-webkit-details-marker{display:none}
+.sanfona .seta{color:var(--sub);font-size:1rem;transition:transform .15s}
+.sanfona[open] .seta{transform:rotate(180deg)}
+
 /* STAT CARD */
 .stat-card{background:#fff;border:1px solid var(--border);border-radius:12px;padding:18px 20px}
 .stat-label{font-size:0.68rem;font-weight:700;color:var(--sub);text-transform:uppercase;letter-spacing:0.5px;margin-bottom:6px}
@@ -1221,7 +1228,10 @@ const rec = {
     return `<div style="background:var(--surface);border:1px solid var(--border);border-radius:10px;padding:12px 14px">
       <div style="font-size:0.82rem;font-weight:800">📜 Histórico do aluno</div>
       ${bloco('🔄 Mudanças de modalidade', mudancas, 'Nenhuma mudança registrada.')}
-      ${bloco('🎖️ Graduações', graduacoes, 'Nenhuma graduação registrada.')}
+      ${graduacoes.length ? `<details class="sanfona">
+        <summary><span>🎖️ Histórico de graduações (${graduacoes.length})</span><span class="seta">▾</span></summary>
+        ${graduacoes.join('')}
+      </details>` : bloco('🎖️ Histórico de graduações', [], 'Nenhuma graduação registrada.')}
     </div>`;
   },
 

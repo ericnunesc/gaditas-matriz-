@@ -1494,9 +1494,9 @@ const rec = {
     const pagou = a => !!a && (a.asaasId ? [a.asaasId] : porEmail[norm(a.email)] || []).some(id => pagos.has(id));
 
     const profs = {};
-    const novo = (id, nome, valor) => profs[id] = profs[id] || { nome: nome || '—', valor: valor || 0, pagaram: [], abertos: [], subs: [] };
-    snapProfs.docs.forEach(d => { const p = d.data(); if (p.role !== 'financeiro') novo(d.id, p.nome, p.valorPorAluno); });
-    Object.values(alunos).filter(a => a.role === 'professor').forEach(a => novo(a.id, a.nome, a.valorPorAluno));
+    const novo = (id, nome, valor, telefone) => profs[id] = profs[id] || { nome: nome || '—', valor: valor || 0, telefone: telefone || '', pagaram: [], abertos: [], subs: [] };
+    snapProfs.docs.forEach(d => { const p = d.data(); if (p.role !== 'financeiro') novo(d.id, p.nome, p.valorPorAluno, p.telefone); });
+    Object.values(alunos).filter(a => a.role === 'professor').forEach(a => novo(a.id, a.nome, a.valorPorAluno, a.telefone));
 
     Object.values(alunos).filter(a => a.status !== 'trancado').forEach(a => {
       Object.values(a.professoresMod || {}).forEach(v => {
@@ -1523,6 +1523,22 @@ const rec = {
     }).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
   },
 
+  // Link do WhatsApp com o resumo do professor; sem telefone no cadastro, o WhatsApp pede o contato
+  _waProfessor(p, mes) {
+    const lista = (titulo, itens) => itens.length ? `\n\n*${titulo} (${itens.length})*\n${itens.map(i => '• ' + i).join('\n')}` : '';
+    const ordem = nomes => [...nomes].sort((a, b) => a.localeCompare(b));
+    const texto = `💵 *Comissão — ${mes}*\n\nOlá, ${p.nome.trim().split(' ')[0]}!`
+      + lista('✅ Pagaram', ordem(p.pagaram))
+      + lista('⏳ Não pagaram', ordem(p.abertos))
+      + lista('🔄 Substituições', p.subs.map(s => `${s.turma || 'Aula'} · ${fmtDate(s.data)} · ${fmt(s.valor)}`))
+      + `\n\n${p.pagaram.length} aluno(s) × ${fmt(p.valor)} = ${fmt(p.comissao)}`
+      + (p.subs.length ? `\nSubstituições: ${fmt(p.totalSubs)}` : '')
+      + `\n*Total a receber: ${fmt(p.total)}*\n\n_Gaditas Academy_`;
+    const tel = String(p.telefone || '').replace(/\D/g, '');
+    const fone = tel.length < 10 ? '' : tel.length <= 11 ? '55' + tel : tel;
+    return `https://wa.me/${fone}?text=${encodeURIComponent(texto.replace(/\u00a0/g, ' '))}`;
+  },
+
   async verProfessores() {
     if (!this.podeFin()) return;
     const ref = new Date(); ref.setDate(1); ref.setMonth(ref.getMonth() + (this._mesProf || 0));
@@ -1540,7 +1556,7 @@ const rec = {
       if (!lista.length) { caixa.innerHTML = vazio('💵', 'Nenhum professor com valor por aluno definido. Defina no app, em Gestão.'); return; }
       const nomes = (titulo, cor, itens) => itens.length ? `<div style="margin-top:10px"><div style="font-size:0.7rem;font-weight:800;color:${cor};margin-bottom:4px">${titulo} (${itens.length})</div>${itens.map(n => `<div style="font-size:0.78rem;padding:2px 0">${esc(n)}</div>`).join('')}</div>` : '';
       caixa.innerHTML = lista.map(p => `
-        <details class="card" style="margin-bottom:10px">
+        <div class="card" style="margin-bottom:10px"><details>
           <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none">
             <span><span style="display:block;font-weight:800">${esc(p.nome)}</span>
               <span style="display:block;font-size:0.72rem;color:var(--sub)">${p.pagaram.length} aluno(s) pagaram × ${fmt(p.valor)}${p.subs.length ? ` + ${p.subs.length} substituição(ões)` : ''}</span></span>
@@ -1549,7 +1565,9 @@ const rec = {
           ${nomes('✅ Pagaram', 'var(--green)', p.pagaram)}
           ${nomes('⏳ Em aberto', 'var(--red)', p.abertos)}
           ${nomes('🔄 Substituições', 'var(--blue)', p.subs.map(s => `${s.turma || 'Aula'} · ${fmtDate(s.data)} · ${fmt(s.valor)}`))}
-        </details>`).join('') + `
+        </details>
+        <a class="btn btn-green btn-sm" style="display:inline-block;margin-top:12px;text-decoration:none" target="_blank" rel="noopener" href="${this._waProfessor(p, qs('prof-mes').textContent)}">💬 Enviar pelo WhatsApp</a>
+        </div>`).join('') + `
         <div class="card" style="display:flex;justify-content:space-between;align-items:center;border:2px solid var(--accent)">
           <span style="font-weight:800">Total a pagar aos professores</span>
           <span style="font-size:1.3rem;font-weight:900;color:var(--accent)">${fmt(lista.reduce((t, p) => t + p.total, 0))}</span>

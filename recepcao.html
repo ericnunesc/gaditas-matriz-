@@ -324,6 +324,9 @@ input,select{font-family:inherit}
       <span class="nav-icon">💰</span> Financeiro
       <span class="nav-badge hidden" id="badge-inadimplentes"></span>
     </button>
+    <button class="nav-item" onclick="rec.nav('professores')" id="nav-professores">
+      <span class="nav-icon">💵</span> Professores
+    </button>
     <div class="sidebar-section" style="margin-top:8px">Operações</div>
     <button class="nav-item" onclick="rec.nav('matricula')" id="nav-matricula">
       <span class="nav-icon">📋</span> Matrícula
@@ -422,6 +425,17 @@ input,select{font-family:inherit}
     </div>
 
     <!-- ── MATRÍCULA ───────────────────────────── -->
+    <div class="page" id="page-professores">
+      <div class="page-title">Professores</div>
+      <div class="page-sub">Quanto cada professor tem a receber no mês</div>
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:16px">
+        <button class="btn btn-secondary btn-sm" onclick="rec.mudarMesProf(-1)">‹ Anterior</button>
+        <div id="prof-mes" style="font-weight:800;min-width:130px;text-align:center"></div>
+        <button class="btn btn-secondary btn-sm" id="prof-prox" onclick="rec.mudarMesProf(1)">Próximo ›</button>
+      </div>
+      <div id="prof-resultado"></div>
+    </div>
+
     <div class="page" id="page-matricula">
       <div class="page-title">Matrícula</div>
       <div class="page-sub">Novo aluno ou aluno existente</div>
@@ -708,6 +722,7 @@ const rec = {
     const temFin = this.user.acessoFin !== false;
     const navFin = document.getElementById('nav-financeiro');
     if (navFin) navFin.style.display = temFin ? '' : 'none';
+    qs('nav-professores').style.display = temFin ? '' : 'none';
     this.iniciar();
   },
 
@@ -742,6 +757,7 @@ const rec = {
     qs('nav-'+id)?.classList.add('active');
     if (id === 'checkin') this.carregarCheckin();
     if (id === 'financeiro') this.verInadimplentes();
+    if (id === 'professores') { this._mesProf = 0; this.verProfessores(); }
   },
 
   fecharModal(id) { qs(id).classList.remove('open'); },
@@ -1436,6 +1452,110 @@ const rec = {
       if (ativos.length > 0) { badge.textContent = ativos.length; badge.classList.remove('hidden'); }
     } catch(e) {
       qs('fin-resultado').innerHTML = `<div class="card"><div class="empty"><div class="empty-icon">❌</div><div class="empty-text">Erro ao buscar: ${e.message}</div></div></div>`;
+    }
+  },
+
+  // ── PROFESSORES: QUANTO CADA UM TEM A RECEBER ──────────────────
+  // Mesma regra do Relatório de Comissão do app (comissaoProf em main.js):
+  // alunos do professor com fatura do mês paga × valor por aluno, mais as substituições validadas.
+  mudarMesProf(delta) {
+    this._mesProf = Math.min(0, (this._mesProf || 0) + delta);
+    this.verProfessores();
+  },
+
+  async _calcularProfessores(anoMes) {
+    const [ano, mes] = anoMes.split('-').map(Number);
+    const inicio = `${anoMes}-01`, fim = `${anoMes}-${String(new Date(ano, mes, 0).getDate()).padStart(2, '0')}`;
+    const paginas = async rota => {
+      const tudo = [];
+      for (let offset = 0; ; offset += 100) {
+        const r = await fetch(`/api/asaas?endpoint=${rota}&limit=100&offset=${offset}`);
+        const d = await r.json();
+        if (!r.ok) throw new Error(d.errors?.[0]?.description || d.error || `erro ${r.status}`);
+        tudo.push(...(d.data || []));
+        if (!d.hasMore) return tudo;
+      }
+    };
+    const doMes = `&${encodeURIComponent('dueDate[ge]')}=${inicio}&${encodeURIComponent('dueDate[le]')}=${fim}`;
+    const cfg = db.collection('configuracoes');
+    const [snapProfs, snapAlunos, snapSubs, cfgSub, ajustes, recebidas, confirmadas, clientes] = await Promise.all([
+      db.collection('professores').get(), db.collection('alunos').get(),
+      db.collection('substituicoes').where('mes', '==', anoMes).get(),
+      cfg.doc('substituicao_config').get(), cfg.doc(`substituicao_ajustes_${anoMes}`).get(),
+      paginas('payments&status=RECEIVED' + doMes), paginas('payments&status=CONFIRMED' + doMes), paginas('customers')
+    ]);
+    const pagos = new Set([...recebidas, ...confirmadas].filter(p => p.dueDate >= inicio && p.dueDate <= fim).map(p => p.customer));
+    const norm = t => String(t || '').trim().toLowerCase();
+    const porEmail = {};
+    clientes.forEach(c => { if (norm(c.email)) (porEmail[norm(c.email)] = porEmail[norm(c.email)] || []).push(c.id); });
+
+    const alunos = {};
+    snapAlunos.docs.forEach(d => { alunos[d.id] = { id: d.id, ...d.data() }; });
+    const pagou = a => !!a && (a.asaasId ? [a.asaasId] : porEmail[norm(a.email)] || []).some(id => pagos.has(id));
+
+    const profs = {};
+    const novo = (id, nome, valor) => profs[id] = profs[id] || { nome: nome || '—', valor: valor || 0, pagaram: [], abertos: [], subs: [] };
+    snapProfs.docs.forEach(d => { const p = d.data(); if (p.role !== 'financeiro') novo(d.id, p.nome, p.valorPorAluno); });
+    Object.values(alunos).filter(a => a.role === 'professor').forEach(a => novo(a.id, a.nome, a.valorPorAluno));
+
+    Object.values(alunos).filter(a => a.status !== 'trancado').forEach(a => {
+      Object.values(a.professoresMod || {}).forEach(v => {
+        const p = v?.id && profs[v.id];
+        if (p) (pagou(alunos[a.responsavelId]) || pagou(a) ? p.pagaram : p.abertos).push(a.nome || '—');
+      });
+    });
+
+    const aj = ajustes.exists ? ajustes.data() : {};
+    const excluidos = new Set(aj.excluidos || []);
+    const padrao = cfgSub.exists ? (cfgSub.data().valorPorAula || 0) : 0;
+    snapSubs.docs.forEach(d => {
+      const s = d.data();
+      Object.entries(s.coberturaDiaria || {}).forEach(([data, e]) => {
+        if (!e.pontoValidado || !e.profId || !data.startsWith(anoMes) || excluidos.has(`${d.id}|${data}`)) return;
+        novo(e.profId, e.profNome).subs.push({ turma: s.turmaLabel, data, valor: Number(s.valorPorAula || padrao) });
+      });
+    });
+    (aj.manuais || []).forEach(m => novo(m.profId, m.profNome).subs.push({ turma: m.turmaLabel, data: m.data, valor: Number(m.valor) || 0 }));
+
+    return Object.values(profs).filter(p => p.valor > 0 || p.subs.length).map(p => {
+      const comissao = p.pagaram.length * p.valor, totalSubs = p.subs.reduce((t, s) => t + s.valor, 0);
+      return { ...p, comissao, totalSubs, total: comissao + totalSubs };
+    }).sort((a, b) => b.total - a.total || a.nome.localeCompare(b.nome));
+  },
+
+  async verProfessores() {
+    if (!this.podeFin()) return;
+    const ref = new Date(); ref.setDate(1); ref.setMonth(ref.getMonth() + (this._mesProf || 0));
+    const anoMes = `${ref.getFullYear()}-${String(ref.getMonth() + 1).padStart(2, '0')}`;
+    qs('prof-mes').textContent = ref.toLocaleString('pt-BR', { month: 'long', year: 'numeric' }).toUpperCase();
+    qs('prof-prox').style.visibility = this._mesProf < 0 ? 'visible' : 'hidden';
+    const caixa = qs('prof-resultado');
+    const vez = this._vezProf = (this._vezProf || 0) + 1; // ignora resposta de um mês que já foi trocado
+    const esc = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&':'&amp;', '<':'&lt;', '>':'&gt;', '"':'&quot;' }[c]));
+    const vazio = (icone, texto) => `<div class="card"><div class="empty"><div class="empty-icon">${icone}</div><div class="empty-text">${texto}</div></div></div>`;
+    caixa.innerHTML = vazio('⏳', 'Calculando...');
+    try {
+      const lista = await this._calcularProfessores(anoMes);
+      if (vez !== this._vezProf) return;
+      if (!lista.length) { caixa.innerHTML = vazio('💵', 'Nenhum professor com valor por aluno definido. Defina no app, em Gestão.'); return; }
+      const nomes = (titulo, cor, itens) => itens.length ? `<div style="margin-top:10px"><div style="font-size:0.7rem;font-weight:800;color:${cor};margin-bottom:4px">${titulo} (${itens.length})</div>${itens.map(n => `<div style="font-size:0.78rem;padding:2px 0">${esc(n)}</div>`).join('')}</div>` : '';
+      caixa.innerHTML = lista.map(p => `
+        <details class="card" style="margin-bottom:10px">
+          <summary style="display:flex;justify-content:space-between;align-items:center;gap:12px;cursor:pointer;list-style:none">
+            <span><span style="display:block;font-weight:800">${esc(p.nome)}</span>
+              <span style="display:block;font-size:0.72rem;color:var(--sub)">${p.pagaram.length} aluno(s) pagaram × ${fmt(p.valor)}${p.subs.length ? ` + ${p.subs.length} substituição(ões)` : ''}</span></span>
+            <span style="font-size:1.1rem;font-weight:900;color:var(--accent);white-space:nowrap">${fmt(p.total)} ▾</span>
+          </summary>
+          ${nomes('✅ Pagaram', 'var(--green)', p.pagaram)}
+          ${nomes('⏳ Em aberto', 'var(--red)', p.abertos)}
+          ${nomes('🔄 Substituições', 'var(--blue)', p.subs.map(s => `${s.turma || 'Aula'} · ${fmtDate(s.data)} · ${fmt(s.valor)}`))}
+        </details>`).join('') + `
+        <div class="card" style="display:flex;justify-content:space-between;align-items:center;border:2px solid var(--accent)">
+          <span style="font-weight:800">Total a pagar aos professores</span>
+          <span style="font-size:1.3rem;font-weight:900;color:var(--accent)">${fmt(lista.reduce((t, p) => t + p.total, 0))}</span>
+        </div>`;
+    } catch (e) {
+      if (vez === this._vezProf) caixa.innerHTML = vazio('❌', 'Não foi possível calcular: ' + esc(e.message));
     }
   },
 

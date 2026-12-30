@@ -312,7 +312,7 @@ const i18n = {
             'cal_list': '📋 LISTA',
             'see_contract': 'VER MEU CONTRATO ✅',
             'sign_contract': 'ASSINAR CONTRATO DIGITAL 📋',
-            'graduation_history': '🎖️ HISTÓRICO DE GRADUAÇÕES',
+            'graduation_history': '🎖️ GRADUAÇÕES E MODALIDADES',
             'training_diary': '📓 MEU DIÁRIO DE TREINO',
             'hist_old_belt': 'Histórico Faixa Antiga',
             // Exame
@@ -5752,6 +5752,7 @@ const academia = {
             } catch(e) { console.error(e); }
         }
         const antes = (await db.collection('alunos').doc(id).get()).data();
+        historicoModalidade.anotar(antes, dados);
         await db.collection('alunos').doc(id).update(dados);
         document.getElementById('modal-editar-atleta')?.remove();
         const avisoAsaas = GaditasFiltros.enderecoMudou(antes, dados) ? '\n\n' + await GaditasFiltros.avisoEnderecoAsaas(id) : '';
@@ -6491,6 +6492,7 @@ Ele voltará a ser aluno normal.`)) return;
             try {
                 const docAtual = await db.collection("alunos").doc(id).get();
                 const dadosAtuais = docAtual.data() || {};
+                historicoModalidade.anotar(dadosAtuais, dados);
                 const faixaMudou   = dados.faixa  !== undefined && dadosAtuais.faixa  !== dados.faixa;
                 const grauMudou    = dados.grau   !== undefined && dadosAtuais.grau   !== dados.grau;
                 const faixaMTMudou = dados.faixaMT !== undefined && dadosAtuais.faixaMT !== dados.faixaMT;
@@ -20185,6 +20187,107 @@ const loja = {
     }
 };
 
+// ── HISTÓRICO DE MODALIDADES (troca entre Jiu-Jitsu, Muay Thai e ambas) ─────
+const historicoModalidade = {
+
+    _nomes: { jiujitsu: '🥋 Jiu-Jitsu', muaythai: '🥊 Muay Thai', ambos: '🥋🥊 Jiu-Jitsu e Muay Thai' },
+
+    // Chamado antes de gravar a ficha: se a modalidade mudou, acrescenta o registro em `dados`.
+    // Guarda também a graduação da época, porque a ficha zera a da modalidade que o aluno deixou.
+    anotar(antes, dados) {
+        const de = antes?.modalidade || 'jiujitsu', para = dados.modalidade;
+        if (!antes || !para || de === para) return;
+        dados.historicoModalidade = [...(antes.historicoModalidade || []), {
+            de, para, data: new Date().toLocaleDateString('pt-BR'),
+            faixa: de !== 'muaythai' ? (antes.faixa || '') : '',
+            grau: de !== 'muaythai' ? (antes.grau || 0) : 0,
+            faixaMT: de !== 'jiujitsu' ? (antes.faixaMT || '') : ''
+        }];
+    },
+
+    frase(h) {
+        return {
+            'ambos>jiujitsu':    'Saiu do Muay Thai e ficou só no Jiu-Jitsu',
+            'ambos>muaythai':    'Saiu do Jiu-Jitsu e ficou só no Muay Thai',
+            'muaythai>jiujitsu': 'Migrou do Muay Thai para o Jiu-Jitsu',
+            'jiujitsu>muaythai': 'Migrou do Jiu-Jitsu para o Muay Thai',
+            'jiujitsu>ambos':    'Começou o Muay Thai e passou a fazer as duas',
+            'muaythai>ambos':    'Começou o Jiu-Jitsu e passou a fazer as duas'
+        }[`${h.de}>${h.para}`] || 'Mudou de modalidade';
+    },
+
+    // Graduação que o aluno tinha na modalidade que deixou
+    graduacaoDeixada(h) {
+        if (h.para !== 'ambos' && h.para !== 'muaythai' && h.faixaMT) return `Graduação no Muay Thai: ${h.faixaMT}`;
+        if (h.para === 'muaythai' && h.faixa) return `Graduação no Jiu-Jitsu: ${h.faixa}${h.grau > 0 ? ` • ${h.grau}° Grau` : ''}`;
+        return '';
+    },
+
+    // Mais antiga primeiro, guardando a posição original para poder excluir
+    ordenado(lista) {
+        const chave = h => (h.data || '').split('/').reverse().join('');
+        return (lista || []).map((h, i) => ({ ...h, i })).sort((a, b) => chave(a).localeCompare(chave(b)) || a.i - b.i);
+    },
+
+    render(d, alunoId, isAdmin) {
+        const itens = this.ordenado(d.historicoModalidade);
+        return `
+            <div style="font-size:0.65rem;font-weight:800;color:#60a5fa;letter-spacing:1px;margin-bottom:10px;">🔄 MODALIDADES</div>
+            <div style="font-size:0.75rem;color:#e2e8f0;margin-bottom:10px;">Faz hoje: <b>${this._nomes[d.modalidade || 'jiujitsu'] || d.modalidade}</b></div>
+            ${itens.map(h => `
+                <div style="background:#1e293b;border-left:3px solid #3b82f6;border-radius:10px;padding:12px 14px;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;">
+                    <div>
+                        <div style="font-size:0.76rem;font-weight:700;color:#e2e8f0;">${this.frase(h)}</div>
+                        ${this.graduacaoDeixada(h) ? `<div style="font-size:0.66rem;color:#94a3b8;margin-top:3px;">${this.graduacaoDeixada(h)}</div>` : ''}
+                        <div style="font-size:0.66rem;color:#94a3b8;margin-top:3px;">📅 ${h.data || '—'}</div>
+                    </div>
+                    ${isAdmin ? `<button onclick="historicoModalidade.excluir('${alunoId}',${h.i})" style="background:#2a0808;border:1px solid #7f1d1d;color:#f87171;border-radius:8px;padding:6px 10px;font-size:0.65rem;cursor:pointer;flex-shrink:0;">🗑️</button>` : ''}
+                </div>`).join('') || '<div style="font-size:0.7rem;color:#64748b;margin-bottom:8px;">Nenhuma mudança de modalidade registrada.</div>'}
+            ${isAdmin ? `<button onclick="historicoModalidade.abrirRegistro('${alunoId}')" style="width:100%;padding:9px;background:#0f172a;border:1px dashed #3b82f6;color:#60a5fa;border-radius:8px;font-size:0.65rem;font-weight:800;cursor:pointer;">+ REGISTRAR MUDANÇA ANTIGA</button>
+            <div id="hist-mod-form"></div>` : ''}`;
+    },
+
+    async _gravar(alunoId, alterar) {
+        try {
+            const ref = db.collection('alunos').doc(alunoId);
+            const d = (await ref.get()).data();
+            d.historicoModalidade = alterar([...(d.historicoModalidade || [])]);
+            await ref.update({ historicoModalidade: d.historicoModalidade });
+            const el = document.getElementById('hist-modalidades');
+            if (el) el.innerHTML = this.render(d, alunoId, true);
+        } catch(e) { alert('Erro ao salvar: ' + e.message); }
+    },
+
+    excluir(alunoId, i) {
+        if (!confirm('Excluir esta mudança de modalidade do histórico?')) return;
+        return this._gravar(alunoId, l => l.filter((_, x) => x !== i));
+    },
+
+    // Mudanças feitas antes de o app guardar o histórico
+    abrirRegistro(alunoId) {
+        const el = document.getElementById('hist-mod-form');
+        if (!el) return;
+        const css = 'width:100%;padding:10px;background:#0f172a;border:1px solid #334155;color:#e2e8f0;border-radius:8px;font-size:0.8rem;margin:4px 0 10px;box-sizing:border-box;';
+        const opcoes = Object.entries(this._nomes).map(([k, n]) => `<option value="${k}">${n}</option>`).join('');
+        el.innerHTML = `
+            <div style="margin-top:10px;font-size:0.65rem;color:#94a3b8;">
+                Fazia<select id="hist-mod-de" style="${css}">${opcoes}</select>
+                Passou para<select id="hist-mod-para" style="${css}">${opcoes}</select>
+                Data da mudança<input type="date" id="hist-mod-data" style="${css}"/>
+                <button onclick="historicoModalidade.registrar('${alunoId}')" style="width:100%;padding:10px;background:#3b82f6;border:none;color:white;border-radius:8px;font-weight:800;cursor:pointer;">SALVAR NO HISTÓRICO</button>
+            </div>`;
+        document.getElementById('hist-mod-de').value = 'ambos';
+    },
+
+    registrar(alunoId) {
+        const v = id => document.getElementById(id).value;
+        const de = v('hist-mod-de'), para = v('hist-mod-para'), data = v('hist-mod-data');
+        if (de === para) return alert('Escolha modalidades diferentes.');
+        if (!data) return alert('Informe a data da mudança.');
+        return this._gravar(alunoId, l => [...l, { de, para, data: data.split('-').reverse().join('/'), faixa: '', grau: 0, faixaMT: '' }]);
+    }
+};
+
 // ── HISTÓRICO DE GRADUAÇÕES ────────────────────────────────────────────────
 const graduacaoHistorico = {
 
@@ -20213,7 +20316,7 @@ const graduacaoHistorico = {
             <div style="max-width:520px;margin:0 auto;">
                 <!-- Cabeçalho -->
                 <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:20px;">
-                    <div style="color:#a78bfa;font-size:0.65rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;">🎖️ Histórico de Graduações</div>
+                    <div style="color:#a78bfa;font-size:0.65rem;font-weight:800;letter-spacing:2px;text-transform:uppercase;">🎖️ Graduações e Modalidades</div>
                     <div style="display:flex;gap:8px;">
                         <button onclick="graduacaoHistorico.imprimir('${alunoId}')"
                             style="padding:8px 14px;background:#1e1040;border:1px solid #7c3aed;color:#a78bfa;border-radius:8px;font-size:0.7rem;font-weight:800;cursor:pointer;">
@@ -20242,6 +20345,11 @@ const graduacaoHistorico = {
                     </div>
 
                     ${hist.length === 0 ? `<p style="color:#475569;text-align:center;font-size:0.8rem;padding:20px 0;">Nenhuma graduação registrada ainda.</p>` : ''}
+
+                    <!-- Mudanças de modalidade -->
+                    <div id="hist-modalidades" style="margin-top:22px;padding-top:18px;border-top:1px solid #1e293b;">
+                        ${historicoModalidade.render(d, alunoId, isAdmin)}
+                    </div>
                 </div>
 
                 ${isAdmin ? `<div id="certs-grad-modal" style="margin-top:16px;background:#0f172a;border:1px solid #1e293b;border-radius:16px;padding:16px;">
@@ -20425,6 +20533,16 @@ const graduacaoHistorico = {
                         </div>
                     </div>`);
             });
+        }
+
+        const mudancas = historicoModalidade.ordenado(d.historicoModalidade);
+        if (mudancas.length) {
+            win.document.write(`<h1 style="font-size:1rem;margin:24px 0 12px;">🔄 Mudanças de modalidade</h1>` + mudancas.map(h => `
+                <div class="info" style="border-left-color:#3b82f6;margin-bottom:12px;">
+                    <div style="font-size:0.8rem;font-weight:700;">${historicoModalidade.frase(h)}</div>
+                    ${historicoModalidade.graduacaoDeixada(h) ? `<div class="mod">${historicoModalidade.graduacaoDeixada(h)}</div>` : ''}
+                    <div class="data">📅 ${h.data || '—'}</div>
+                </div>`).join(''));
         }
 
         win.document.write(`<div class="rodape">Gaditas Matriz • Documento gerado pelo sistema</div></body></html>`);

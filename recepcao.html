@@ -612,6 +612,30 @@ input,select{font-family:inherit}
   </div>
 </div>
 
+<div class="modal-backdrop" id="modal-plano">
+  <div class="modal" style="max-width:520px">
+    <div class="modal-header">
+      <div class="modal-title" id="plano-nome">Criar plano</div>
+      <button class="modal-close" onclick="rec.fecharModal('modal-plano')">✕</button>
+    </div>
+    <div class="modal-body">
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">Plano</label><select class="form-select" id="plano-tipo" onchange="rec._valorDoPlano()"></select></div>
+        <div class="form-group"><label class="form-label">Valor por mês (R$)</label><input class="form-input" type="number" id="plano-valor" min="0.01" step="0.01" placeholder="0,00"></div>
+      </div>
+      <div class="form-row">
+        <div class="form-group"><label class="form-label">1º vencimento</label><input class="form-input" type="date" id="plano-venc"></div>
+        <div class="form-group"><label class="form-label">Forma de pagamento</label><select class="form-select" id="plano-pagto">
+          <option value="PIX">⚡ Pix</option><option value="BOLETO">📄 Boleto</option><option value="CREDIT_CARD">💳 Cartão de crédito</option><option value="UNDEFINED">🔀 O aluno escolhe</option>
+        </select></div>
+      </div>
+      <div class="form-group"><label class="form-label">CPF de quem paga</label><input class="form-input" id="plano-cpf" inputmode="numeric" placeholder="Somente números"></div>
+      <div style="font-size:0.74rem;color:var(--sub);margin-bottom:14px">A cobrança é gerada todo mês no Asaas, até o plano ser cancelado.</div>
+      <button class="btn btn-primary" id="plano-criar" style="width:100%;justify-content:center;padding:12px" onclick="rec.criarPlano()">Criar plano e gerar 1ª cobrança</button>
+    </div>
+  </div>
+</div>
+
 <!-- TOAST -->
 <div id="toast"></div>
 
@@ -1322,8 +1346,10 @@ const rec = {
       if (cidFicha && !(cidFicha in clientes)) clientes[cidFicha] = (await pedir(`customers/${cidFicha}`).catch(() => ({}))).name || '';
       const cids = Object.keys(clientes);
       if (this._finAlunoId !== alunoId) return; // já abriram outro aluno
+      const btnPlano = '<button class="btn btn-primary" style="width:100%;justify-content:center;padding:12px;margin-bottom:16px" onclick="rec.abrirPlano()">➕ Criar plano de mensalidade</button>';
       if (!cids.length) {
-        qs('fin-aluno-body').innerHTML = '<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Este aluno não tem cadastro no Asaas</div></div>';
+        this._finAlunoSubs = [];
+        qs('fin-aluno-body').innerHTML = btnPlano + '<div class="empty"><div class="empty-icon">⚠️</div><div class="empty-text">Este aluno não tem cadastro no Asaas</div></div>';
         return;
       }
 
@@ -1346,7 +1372,7 @@ const rec = {
       const deQuem = item => variosNomes && clientes[item.customer] ? `<div style="font-size:0.68rem;color:var(--blue);font-weight:700">👤 ${esc(clientes[item.customer])}</div>` : '';
       const titulo = (cor, texto) => `<div style="font-size:0.65rem;font-weight:800;color:${cor};text-transform:uppercase;letter-spacing:0.5px;margin:16px 0 8px">${texto}</div>`;
 
-      let html = '';
+      let html = btnPlano;
 
       // Assinaturas recorrentes, cada uma com o seu cancelamento
       if (subs.length) {
@@ -1412,6 +1438,92 @@ const rec = {
     } catch(e) {
       if (this._finAlunoId === alunoId) qs('fin-aluno-body').innerHTML = `<div class="empty"><div class="empty-icon">❌</div><div class="empty-text">Erro: ${e.message}</div></div>`;
     }
+  },
+
+  // ── CRIAR PLANO DE MENSALIDADE ─────────────────────────────────
+  async abrirPlano() {
+    if (!this.podeFin()) return;
+    const id = this._finAlunoId;
+    try {
+      const [docAluno, docPlanos] = await Promise.all([
+        db.collection('alunos').doc(id).get(), db.collection('configuracoes').doc('planos').get()
+      ]);
+      if (this._finAlunoId !== id) return;
+      const a = docAluno.data(), planos = docPlanos.exists ? docPlanos.data() : {};
+      this._planoAlunoId = id;
+      qs('plano-nome').textContent = '➕ Plano de ' + (a.nome || 'aluno');
+      const nomes = { mensal:'Mensal', trimestral:'Trimestral', semestral:'Semestral', anual:'Anual', livre:'Livre', familia:'Família' };
+      qs('plano-tipo').innerHTML = Object.entries(nomes).map(([k, n]) => `<option value="${k}" data-valor="${Number(planos[k]?.valor) || ''}">${n}</option>`).join('');
+      qs('plano-tipo').value = nomes[a.plano] ? a.plano : 'mensal';
+      this._valorDoPlano();
+      const amanha = new Date(); amanha.setDate(amanha.getDate() + 1);
+      qs('plano-venc').value = amanha.toLocaleDateString('en-CA');
+      qs('plano-venc').min = new Date().toLocaleDateString('en-CA');
+      qs('plano-pagto').value = 'PIX';
+      qs('plano-cpf').value = a.cpf || '';
+      this.abrirModal('modal-plano');
+    } catch(e) { toast('Erro: ' + e.message, 'error'); }
+  },
+
+  _valorDoPlano() { qs('plano-valor').value = qs('plano-tipo').selectedOptions[0]?.dataset.valor || ''; },
+
+  async criarPlano() {
+    if (!this.podeFin()) return;
+    const id = this._planoAlunoId;
+    const plano = qs('plano-tipo').value, label = 'Plano ' + qs('plano-tipo').selectedOptions[0].textContent;
+    const valor = parseFloat(qs('plano-valor').value), venc = qs('plano-venc').value, tipo = qs('plano-pagto').value;
+    const cpf = qs('plano-cpf').value.replace(/\D/g, '');
+    if (!(valor > 0)) return toast('Informe o valor do plano', 'error');
+    if (!venc || venc < new Date().toLocaleDateString('en-CA')) return toast('Informe um vencimento de hoje em diante', 'error');
+    if (cpf.length !== 11) return toast('Informe o CPF com 11 números', 'error');
+    const ativos = this._finAlunoId === id ? (this._finAlunoSubs || []) : [];
+    if (!confirm(`Criar ${label} de ${fmt(valor)} por mês?\n\n1º vencimento: ${fmtDate(venc)}`
+      + (ativos.length ? `\n\n⚠️ ATENÇÃO: já existe plano ativo (${ativos.map(s => fmt(s.value)).join(', ')}). O aluno será cobrado pelos dois. Para trocar, cancele o antigo primeiro.` : ''))) return;
+
+    const btn = qs('plano-criar'), rotulo = btn.textContent;
+    btn.disabled = true; btn.textContent = '⏳ Criando...';
+    let criado = false;
+    try {
+      const pedir = async (rota, corpo) => {
+        const r = await fetch(`/api/asaas?endpoint=${rota}`, corpo && { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(corpo) });
+        const d = await r.json().catch(() => ({}));
+        if (!r.ok) throw new Error(d.errors?.[0]?.description || d.error || `erro ${r.status}`);
+        return d;
+      };
+      const ref = db.collection('alunos').doc(id);
+      const a = (await ref.get()).data();
+      const norm = t => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').trim().replace(/\s+/g, ' ').toLowerCase();
+      const validos = d => (d.data || []).filter(c => !c.deleted);
+
+      // Cadastro no Asaas: pelo CPF, depois o da ficha, depois e-mail com o mesmo nome (o e-mail pode ser da família)
+      let cliente = validos(await pedir(`customers&cpfCnpj=${cpf}`))[0];
+      const outroCpf = c => { const x = String(c.cpfCnpj || '').replace(/\D/g, ''); return x && x !== cpf; };
+      if (!cliente && a.asaasId) {
+        const c = await pedir(`customers/${a.asaasId}`).catch(() => null);
+        if (c?.id && !c.deleted && !outroCpf(c)) cliente = c;
+      }
+      if (!cliente && a.email) cliente = validos(await pedir(`customers&email=${encodeURIComponent(a.email.trim())}`)).find(c => norm(c.name) === norm(a.nome) && !outroCpf(c));
+      if (!cliente) {
+        const novo = { name: a.nome, cpfCnpj: cpf };
+        if (a.email) novo.email = a.email.trim();
+        if (a.cep && a.rua && a.numero && a.bairro) Object.assign(novo, { postalCode: String(a.cep).replace(/\D/g, ''), address: a.rua, addressNumber: a.numero, complement: a.complemento || '', province: a.bairro });
+        cliente = await pedir('customers', novo);
+      } else if (!cliente.cpfCnpj) await pedir(`customers/${cliente.id}`, { cpfCnpj: cpf });
+
+      // Todos os planos são cobrados mês a mês, como na matrícula online (cadastro.html)
+      const assin = await pedir('subscriptions', { customer: cliente.id, billingType: tipo, value: valor, nextDueDate: venc, cycle: 'MONTHLY', description: label + ' — Gaditas Academy' });
+      criado = true;
+      const dados = { plano, planoLabel: label, planoValor: valor, asaasId: cliente.id, subscriptionId: assin.id };
+      await ref.update(dados);
+      Object.assign(this._allAlunos.find(x => x.id === id) || {}, dados);
+      toast('✅ Plano criado! A 1ª cobrança já foi gerada.', 'success');
+    } catch(e) {
+      toast(criado ? 'Plano criado no Asaas, mas a ficha não foi atualizada: ' + e.message : 'Plano não confirmado: ' + e.message + '. Confira a lista antes de tentar de novo.', 'error');
+    }
+    btn.disabled = false; btn.textContent = rotulo;
+    if (criado) this.fecharModal('modal-plano');
+    // Recarrega sempre: mostra o plano novo e evita criar outro por engano
+    if (this._finAlunoId === id) this.abrirFinAluno(id, qs('fin-aluno-nome').textContent.replace('💰 ', ''));
   },
 
   async enviarFaturaWa(faturaId) {

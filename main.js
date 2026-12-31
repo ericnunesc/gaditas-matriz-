@@ -5494,6 +5494,45 @@ const academia = {
         alert(i18n.t('checkin_sent')); this.atualizarPresencaAntecipada(); this.carregarMeusCheckinsPendentes();
     },
 
+    // Top 5 do mês: 3 primeiros no pódio, 4º e 5º em lista
+    _htmlRanking(ordenado, corPontos) {
+        const top = ordenado.filter(a => a._aulasRanking > 0).slice(0, 5);
+        if (!top.length) return `<small style='color:var(--text-muted);'>${i18n.t('no_training_month')}</small>`;
+
+        const foto = (a, classe) => {
+            if (!a.fotoPerfil) return `<div class="${classe} sem-foto">👤</div>`;
+            const nome = (a.nome || '').replace(/['"]/g, '');
+            return `<img class="${classe}" src="${a.fotoPerfil}" alt="" onclick="verFotoAluno('${a.fotoPerfil}','${nome}')">`;
+        };
+
+        // Ordem visual: 2º, 1º, 3º
+        const lugares = [1, 0, 2].map(i => {
+            const a = top[i];
+            if (!a) return '<div class="podio-lugar"></div>';
+            return `<div class="podio-lugar p${i + 1}">
+                <div class="podio-topo">
+                    <span class="podio-enfeite">${i === 0 ? '👑' : i === 1 ? '🥈' : '🥉'}</span>
+                    ${foto(a, 'podio-foto')}
+                </div>
+                <div class="podio-base">${i + 1}º</div>
+                <div class="podio-nome">${a.nome}${a._tag || ''}</div>
+                <div class="podio-pts">${a._aulasRanking} ${a._aulasRanking === 1 ? 'treino' : 'treinos'}</div>
+            </div>`;
+        }).join('');
+
+        const resto = top.slice(3).map((a, i) => `
+            <div class="ranking-item">
+                <div style="display:flex;align-items:center;gap:8px;flex:1;min-width:0;">
+                    <span style="font-size:0.85rem;font-weight:800;color:#e2e8f0;min-width:22px;">${i + 4}º</span>
+                    ${foto(a, 'ranking-foto')}
+                    <span style="font-weight:600;color:#cbd5e1;font-size:0.8rem;">${a.nome}${a._tag || ''}</span>
+                </div>
+                <b style="color:${corPontos};font-size:0.85rem;font-weight:800;flex-shrink:0;">${a._aulasRanking}</b>
+            </div>`).join('');
+
+        return `<div class="podio">${lugares}</div>${resto}`;
+    },
+
     async renderRanking() {
         const snap = await db.collection("alunos").get();
         const agora    = new Date();
@@ -5541,14 +5580,7 @@ const academia = {
         ['kids1','kids2','adulto'].forEach(id => {
             const c = document.getElementById(`lista-ranking-${id}`); if (!c) return;
             const ordenado = listasJJ[id].sort((x, y) => y._aulasRanking - x._aulasRanking);
-            c.innerHTML = ordenado.slice(0, 5).map((a, i) => {
-                const cor = ui.getCorFaixa(a.faixa || 'Branca');
-                const nomeEscJJ = (a.nome||'').replace(/'/g,'');
-                const fotoEl = a.fotoPerfil
-                    ? `<img src="${a.fotoPerfil}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid ${cor};flex-shrink:0;cursor:pointer;" onclick="verFotoAluno('${a.fotoPerfil}','${nomeEscJJ}')">`
-                    : `<div style="width:32px;height:32px;border-radius:50%;background:#334155;border:2px solid ${cor};display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:0.85rem;">👤</div>`;
-                return `<div class="ranking-item"><div style="display:flex;align-items:center;gap:8px;"><span style="font-size:0.85rem;font-weight:700;">${i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}º`}</span>${fotoEl}<span style="font-weight:600;color:#cbd5e1;font-size:0.8rem;">${a.nome}</span></div><div style="text-align:right;"><b style="color:#3b82f6;font-size:0.85rem;font-weight:800;">${a._aulasRanking}</b></div></div>`;
-            }).join('') || "<small style='color:var(--text-muted);'>" + i18n.t('no_training_month') + "</small>";
+            c.innerHTML = this._htmlRanking(ordenado, '#3b82f6');
         });
 
         // ── MUAY THAI — lista única (kids + adulto juntos) ───────────
@@ -5565,14 +5597,7 @@ const academia = {
         const cMTG = document.getElementById('lista-ranking-mt-geral');
         if (cMTG) {
             const ordenadoMT = listaMTGeral.sort((x, y) => y._aulasRanking - x._aulasRanking);
-            cMTG.innerHTML = ordenadoMT.slice(0, 5).map((a, i) => {
-                const cor = ui.getCorFaixa(a.faixa || 'Branca');
-                const nomeEscMT = (a.nome||'').replace(/'/g,'');
-                const fotoEl = a.fotoPerfil
-                    ? `<img src="${a.fotoPerfil}" style="width:32px;height:32px;border-radius:50%;object-fit:cover;border:2px solid ${cor};flex-shrink:0;cursor:pointer;" onclick="verFotoAluno('${a.fotoPerfil}','${nomeEscMT}')">`
-                    : `<div style="width:32px;height:32px;border-radius:50%;background:#334155;border:2px solid ${cor};display:flex;align-items:center;justify-content:center;flex-shrink:0;font-size:0.85rem;">👤</div>`;
-                return `<div class="ranking-item"><div style="display:flex;align-items:center;gap:6px;flex:1;min-width:0;"><span style="font-size:0.85rem;font-weight:700;flex-shrink:0;">${i===0?'🥇':i===1?'🥈':i===2?'🥉':`${i+1}º`}</span>${fotoEl}<span style="font-weight:600;color:#cbd5e1;font-size:0.8rem;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${a.nome}${a._tag}</span></div><div style="text-align:right;flex-shrink:0;"><b style="color:#f43f5e;font-size:0.85rem;font-weight:800;">${a._aulasRanking}</b></div></div>`;
-            }).join('') || `<small style='color:var(--text-muted);'>${i18n.t('no_training_month')}</small>`;
+            cMTG.innerHTML = this._htmlRanking(ordenadoMT, '#f43f5e');
         }
     },
 

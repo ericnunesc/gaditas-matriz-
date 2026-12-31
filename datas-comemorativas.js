@@ -23,12 +23,14 @@ const datasComemorativas = (() => {
     const flor = (x, y, r, cor, miolo) => `<g transform="translate(${x} ${y})">${[0, 72, 144, 216, 288].map(g => `<circle cx="0" cy="${-r}" r="${r * .78}" fill="${cor}" stroke="#fff" stroke-width="10" transform="rotate(${g})"/>`).join('')}<circle r="${r * .62}" fill="${miolo}"/></g>`;
     const coracao = (x, y, s, cor) => `<path transform="translate(${x} ${y}) scale(${s})" d="M0 40 C-70 -10 -50 -65 -20 -60 C-5 -58 0 -45 0 -38 C0 -45 5 -58 20 -60 C50 -65 70 -10 0 40Z" fill="${cor}" stroke="#fff" stroke-width="7"/>`;
     const estrela = (x, y, r, cor) => `<path transform="translate(${x} ${y}) scale(${r / 50})" d="M0 -50 L13 -15 L50 -12 L21 11 L31 47 L0 26 L-31 47 L-21 11 L-50 -12 L-13 -15Z" fill="${cor}"/>`;
+    // Fogo de artifício: raios com uma faísca na ponta
+    const fogo = (x, y, r, cor) => `<g transform="translate(${x} ${y})" stroke="${cor}" stroke-width="${r * .11}" stroke-linecap="round" fill="${cor}">${[0, 30, 60, 90, 120, 150, 180, 210, 240, 270, 300, 330].map(g => `<g transform="rotate(${g})"><path d="M0 ${-r * .32}V${-r * .72}"/><circle cy="${-r}" r="${r * .09}" stroke="none"/></g>`).join('')}</g>`;
 
     const TEMAS = [
-        { chave: 'ano_novo', nome: 'Ano Novo', icone: '🎆', fundo: 'linear-gradient(90deg,#1e1b4b,#713f12)', cor: '#fde68a',
+        { chave: 'ano_novo', nome: 'Ano Novo', icone: '🎆', iconeFim: '🥂', fundo: 'linear-gradient(90deg,#1e1b4b,#713f12)', cor: '#fde68a',
           periodos: a => [[dia(a, 12, 26), dia(a, 12, 31)], [dia(a, 1, 1), dia(a, 1, 6)]],
           msg: 'Feliz Ano Novo! Que venham muitos treinos e conquistas.',
-          arte: `<path d="M420 190 L640 -190 L790 150 Q610 235 420 190Z" fill="#7c3aed" stroke="#fff" stroke-width="16"/><path d="M500 52 L740 38 L765 95 L467 110Z" fill="#facc15"/><path d="M565 -60 L692 -70 L715 -20 L536 -10Z" fill="#22d3ee"/>${estrela(640, -200, 85, '#facc15')}${estrela(170, 130, 95, '#facc15')}${estrela(1030, 110, 115, '#facc15')}${estrela(300, -20, 50, '#f472b6')}${estrela(910, -50, 60, '#22d3ee')}` },
+          arte: `${fogo(90, 60, 165, '#facc15')}${fogo(1095, 40, 175, '#f472b6')}${fogo(600, -235, 120, '#22d3ee')}${fogo(230, -150, 90, '#f472b6')}${fogo(970, -165, 95, '#facc15')}<text x="590" y="-10" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="165" fill="#fde047" stroke="#1e1b4b" stroke-width="34" stroke-linejoin="round" paint-order="stroke">FELIZ</text><text x="590" y="150" text-anchor="middle" font-family="Arial Black, Arial, sans-serif" font-weight="900" font-size="165" fill="#fde047" stroke="#1e1b4b" stroke-width="34" stroke-linejoin="round" paint-order="stroke">ANO NOVO</text>` },
         { chave: 'carnaval', nome: 'Carnaval', icone: '🎭', fundo: 'linear-gradient(90deg,#6b21a8,#be185d,#b45309)', cor: '#fff',
           periodos: a => [[soma(pascoa(a), -51), soma(pascoa(a), -47)]],
           msg: 'Bom Carnaval! Divirta-se com responsabilidade.',
@@ -121,7 +123,7 @@ const datasComemorativas = (() => {
             }
             const header = document.querySelector('.app-header');
             header?.insertAdjacentHTML('afterend', `<div id="banner-data-comemorativa" style="background:${tema.fundo};color:${tema.cor};padding:9px 16px;display:flex;align-items:center;justify-content:center;gap:10px;font-size:0.74rem;font-weight:700;text-align:center;line-height:1.35;">
-                <span style="font-size:1.15rem;">${tema.icone}</span><span>${esc(mensagem(tema, c))}</span><span style="font-size:1.15rem;">${tema.icone}</span></div>`);
+                <span style="font-size:1.15rem;">${tema.icone}</span><span>${esc(mensagem(tema, c))}</span><span style="font-size:1.15rem;">${tema.iconeFim || tema.icone}</span></div>`);
         },
 
         // ── Tela de configurações do admin ──
@@ -166,7 +168,7 @@ const datasComemorativas = (() => {
             el.innerHTML = !t ? (chave === 'auto' ? '<div style="font-size:0.65rem;color:#94a3b8;margin-top:8px;">Hoje não há data comemorativa.</div>' : '') : `
                 <div style="margin-top:10px;border-radius:10px;overflow:hidden;border:1px solid #334155;">
                     <div style="background:#1a2540;padding:34px 0 14px;text-align:center;"><span style="position:relative;display:inline-block;line-height:0;"><img src="gaditasstore.png" alt="" style="height:100px;width:auto;"/>${svg(t)}</span></div>
-                    <div style="background:${t.fundo};color:${t.cor};padding:9px 12px;font-size:0.72rem;font-weight:700;text-align:center;">${t.icone} ${esc(mensagem(t, c))} ${t.icone}</div>
+                    <div style="background:${t.fundo};color:${t.cor};padding:9px 12px;font-size:0.72rem;font-weight:700;text-align:center;">${t.icone} ${esc(mensagem(t, c))} ${t.iconeFim || t.icone}</div>
                 </div>`;
             el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         },

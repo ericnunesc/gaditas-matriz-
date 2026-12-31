@@ -139,7 +139,7 @@ const datasComemorativas = (() => {
             return `
             <div style="background:#0f172a;border:1px solid #f59e0b44;border-radius:10px;padding:14px;margin-top:12px;">
                 <div style="font-size:0.75rem;font-weight:800;color:#e2e8f0;">🎉 DATAS COMEMORATIVAS</div>
-                <div style="font-size:0.62rem;color:#64748b;margin:2px 0 10px;">Enfeita a logo e mostra uma mensagem para todos os alunos. Com o modo luto ligado, não aparece.</div>
+                <div style="font-size:0.62rem;color:#64748b;margin:2px 0 10px;">Enfeita a logo e mostra uma mensagem para todos os alunos. No primeiro dia, envia também uma notificação às 8h (Ano Novo: em 01/01). Com o modo luto ligado, não aparece.</div>
                 <select id="cfg-datas-modo" onchange="datasComemorativas.previa(this.value)" style="width:100%;padding:10px;background:#1e293b;border:1px solid #334155;color:white;border-radius:8px;font-size:0.8rem;box-sizing:border-box;">
                     <option value="auto" ${c.modo === 'auto' ? 'selected' : ''}>📅 Automático, conforme a data</option>
                     <option value="desligado" ${c.modo === 'desligado' ? 'selected' : ''}>🚫 Desligado</option>
@@ -184,3 +184,5 @@ const datasComemorativas = (() => {
         }
     };
 })();
+// Usado também pelo aviso diário (api/notificacoes-comemorativas.js)
+globalThis.datasComemorativas = datasComemorativas;

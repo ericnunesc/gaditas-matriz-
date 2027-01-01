@@ -8883,6 +8883,12 @@ Ele voltará a ser aluno normal.`)) return;
                 </div>
                 <!-- DATAS COMEMORATIVAS (datas-comemorativas.js) -->
                 ${datasComemorativas.htmlConfig()}
+                <!-- MENSAGEM PUSH (push-mensagem.js) -->
+                <div style="background:#0f172a;border:1px solid #2563eb66;border-radius:10px;padding:14px;margin-top:12px;color:#e2e8f0;">
+                    <div style="font-size:0.75rem;font-weight:800;margin-bottom:4px;">📣 MENSAGEM PARA OS ALUNOS</div>
+                    <div style="font-size:0.62rem;color:#64748b;margin-bottom:10px;">Envia uma notificação curta, como uma passagem bíblica, para quem ativou as notificações.</div>
+                    ${pushMensagem.html()}
+                </div>
                 <!-- IDIOMA PADRÃO DO APP -->
                 <div style="background:#0f172a;border:1px solid #38bdf844;border-radius:10px;padding:14px;margin-top:12px;">
                     <div style="font-size:0.75rem;font-weight:800;color:#e2e8f0;margin-bottom:4px;">🌐 IDIOMA PADRÃO DO APP</div>

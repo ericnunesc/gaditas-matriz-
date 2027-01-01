@@ -1506,6 +1506,8 @@ const auth = {
                 if (d.datasComemorativas) this.adminCreds.datasComemorativas = d.datasComemorativas;
                 if (d.linkExtraFin)  this.adminCreds.linkExtraFin  = d.linkExtraFin;
                 if (d.grupoWhatsApp != null) this.adminCreds.grupoWhatsApp = d.grupoWhatsApp;
+                if (d.grupoWhatsAppKids != null) this.adminCreds.grupoWhatsAppKids = d.grupoWhatsAppKids;
+                if (d.grupoWhatsAppMuay != null) this.adminCreds.grupoWhatsAppMuay = d.grupoWhatsAppMuay;
             }
         } catch(e) { console.warn('carregarCredenciaisAdmin:', e.message); }
         try {
@@ -4721,7 +4723,7 @@ const academia = {
                 <div style="display:flex; flex-wrap:wrap; gap:5px; padding-top:2px; border-top:1px solid #1e293b;">
                     <button onclick="academia.abrirModalEditarAluno('${doc.id}')" title="Editar" style="background:#1e3a5f;border:1px solid #3b82f6;color:#93c5fd;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-edit"></i></button>
                     ${telLimpo ? `<button onclick="academia.abrirWhatsappBusiness('${telLimpo}')" title="WhatsApp" style="background:#064e3b;border:none;color:#25d366;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fab fa-whatsapp"></i></button>` : ''}
-                    ${(telLimpo && auth.adminCreds?.grupoWhatsApp) ? `<button onclick="academia.convidarGrupoWhatsApp('${telLimpo}','${a.nome.replace(/'/g,"\\'")}')" title="Convidar para grupo" style="background:#064e3b;border:1px solid #25d366;color:#25d366;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;white-space:nowrap;"><i class="fab fa-whatsapp"></i> Grupo</button>` : ''}
+                    ${(telLimpo && (auth.adminCreds?.grupoWhatsApp || auth.adminCreds?.grupoWhatsAppKids || auth.adminCreds?.grupoWhatsAppMuay)) ? `<button onclick="academia.convidarGrupoWhatsApp('${telLimpo}','${a.nome.replace(/'/g,"\\'")}','${a.modalidade || ''}','${a.nascimento || ''}')" title="Convidar para grupo" style="background:#064e3b;border:1px solid #25d366;color:#25d366;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;white-space:nowrap;"><i class="fab fa-whatsapp"></i> Grupo</button>` : ''}
                     <button onclick="academia.verFichaSaudeAluno('${doc.id}', '${a.nome.replace(/'/g, "\\'")}')" title="Ficha de Saúde" style="background:#0c2344;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-notes-medical"></i></button>
                     <button onclick="graduacaoHistorico.abrirModal('${doc.id}')" title="Histórico: graduações e modalidades" style="background:#1e1040;border:1px solid #7c3aed;color:#a78bfa;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.65rem;font-weight:700;"><i class="fas fa-medal"></i> Histórico</button>
                     <button onclick="avaliacaoFisica.abrirMenu('${doc.id}')" title="Avaliação Física" style="background:#0c2a1a;border:none;color:#10b981;padding:5px 9px;border-radius:6px;cursor:pointer;font-size:0.75rem;"><i class="fas fa-chart-line"></i></button>
@@ -8903,13 +8905,13 @@ Ele voltará a ser aluno normal.`)) return;
                     </div>
                     <div id="cfg-lang-status" style="font-size:0.65rem;color:#10b981;font-weight:800;min-height:16px;margin-top:6px;text-align:center;"></div>
                 </div>
-                <!-- GRUPO WHATSAPP -->
+                <!-- GRUPOS DO WHATSAPP -->
                 <div style="background:#0f172a;border:1px solid #25d36644;border-radius:10px;padding:14px;margin-top:12px;">
-                    <div style="font-size:0.75rem;font-weight:800;color:#25d366;margin-bottom:4px;">💬 GRUPO DO WHATSAPP</div>
-                    <div style="font-size:0.62rem;color:#64748b;margin-bottom:8px;">Link de convite do grupo. Aparece como botão no card de cada aluno.</div>
-                    <input type="url" id="cfg-grupo-whatsapp" value="${auth.adminCreds?.grupoWhatsApp || ''}"
-                        placeholder="https://chat.whatsapp.com/XXXXXX"
-                        style="${inp} margin-bottom:0;"/>
+                    <div style="font-size:0.75rem;font-weight:800;color:#25d366;margin-bottom:4px;">💬 GRUPOS DO WHATSAPP</div>
+                    <div style="font-size:0.62rem;color:#64748b;margin-bottom:8px;">Link de convite de cada grupo. O botão "Grupo" no card do aluno usa o da turma dele.</div>
+                    ${[['cfg-grupo-whatsapp','grupoWhatsApp','JIU-JITSU ADULTO'],['cfg-grupo-kids','grupoWhatsAppKids','JIU-JITSU KIDS'],['cfg-grupo-muay','grupoWhatsAppMuay','MUAY THAI']].map(([id, campo, rotulo]) => `
+                    <small style="color:#94a3b8;font-size:0.6rem;font-weight:800;display:block;margin-bottom:4px;">${rotulo}</small>
+                    <input type="url" id="${id}" value="${auth.adminCreds?.[campo] || ''}" placeholder="https://chat.whatsapp.com/XXXXXX" style="${inp}"/>`).join('')}
                 </div>
                 <div style="height:10px;"></div>
                 <button onclick="academia.salvarConfigAdmin()" style="width:100%;padding:13px;background:#3b82f6;border:none;color:white;border-radius:8px;font-weight:800;cursor:pointer;font-size:0.85rem;">💾 SALVAR CONFIGURAÇÕES</button>
@@ -9110,7 +9112,9 @@ Ele voltará a ser aluno normal.`)) return;
         const lutoNome     = document.getElementById('cfg-luto-nome')?.value.trim() || '';
         const lutoAdicional = document.getElementById('cfg-luto-adicional')?.value.trim() || '';
         const grupoWhatsApp = document.getElementById('cfg-grupo-whatsapp')?.value.trim() || '';
-        const dados = { nome, user, faixa, grau, permitirKidsComAdultos: permitirKids, nascimentoMestre, lutoAtivo, lutoNome, lutoAdicional, grupoWhatsApp, datasComemorativas: datasComemorativas.lerConfig() };
+        const grupoWhatsAppKids = document.getElementById('cfg-grupo-kids')?.value.trim() || '';
+        const grupoWhatsAppMuay = document.getElementById('cfg-grupo-muay')?.value.trim() || '';
+        const dados = { nome, user, faixa, grau, permitirKidsComAdultos: permitirKids, nascimentoMestre, lutoAtivo, lutoNome, lutoAdicional, grupoWhatsApp, grupoWhatsAppKids, grupoWhatsAppMuay, datasComemorativas: datasComemorativas.lerConfig() };
         if (pass1) dados.pass = pass1;
         try {
             await db.collection('configuracoes').doc('admin_config').set(dados, { merge: true });
@@ -9126,6 +9130,8 @@ Ele voltará a ser aluno normal.`)) return;
             auth.adminCreds.lutoNome      = lutoNome;
             auth.adminCreds.lutoAdicional = lutoAdicional;
             auth.adminCreds.grupoWhatsApp = grupoWhatsApp;
+            auth.adminCreds.grupoWhatsAppKids = grupoWhatsAppKids;
+            auth.adminCreds.grupoWhatsAppMuay = grupoWhatsAppMuay;
             auth.adminCreds.datasComemorativas = dados.datasComemorativas;
             academia._renderBannerLuto();
             datasComemorativas.render();
@@ -9962,14 +9968,40 @@ Qualquer dúvida, entre em contato conosco. 🙏`;
     },
 
     // ── WHATSAPP BUSINESS ─────────────────────────────────────
-    convidarGrupoWhatsApp(tel, nome) {
-        const link = auth.adminCreds?.grupoWhatsApp;
-        if (!link) return alert('Configure o link do grupo nas configurações do admin.');
+    // Escolhe o grupo pela modalidade e idade; quem faz as duas modalidades, o admin escolhe
+    convidarGrupoWhatsApp(tel, nome, modalidade, nascimento) {
+        const idade = nascimento ? new Date().getFullYear() - new Date(nascimento).getFullYear() : 99;
+        const jiu = idade <= 15
+            ? { rotulo: 'Jiu-Jitsu Kids', link: auth.adminCreds?.grupoWhatsAppKids }
+            : { rotulo: 'Jiu-Jitsu Adulto', link: auth.adminCreds?.grupoWhatsApp };
+        const muay = { rotulo: 'Muay Thai', link: auth.adminCreds?.grupoWhatsAppMuay };
+        if (modalidade !== 'ambos') return this._enviarConviteGrupo(tel, nome, modalidade === 'muaythai' ? muay : jiu);
+
+        document.getElementById('modal-escolher-grupo')?.remove();
+        const modal = document.createElement('div');
+        modal.id = 'modal-escolher-grupo';
+        modal.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.8);z-index:100000;display:flex;align-items:center;justify-content:center;padding:20px;';
+        modal.innerHTML = '<div style="background:#1e293b;border:1px solid #334155;border-radius:14px;padding:18px;width:100%;max-width:320px;"><div style="color:#e2e8f0;font-weight:800;font-size:0.85rem;margin-bottom:12px;text-align:center;">Convidar para qual grupo?</div></div>';
+        const caixa = modal.firstChild;
+        const botao = (texto, fundo, acao) => {
+            const b = document.createElement('button');
+            b.textContent = texto;
+            b.style.cssText = `width:100%;padding:12px;margin-top:8px;background:${fundo};color:#fff;border:none;border-radius:8px;font-weight:800;font-size:0.8rem;cursor:pointer;`;
+            b.onclick = () => { modal.remove(); acao?.(); };
+            caixa.appendChild(b);
+        };
+        [jiu, muay].forEach(g => botao(g.rotulo, '#059669', () => this._enviarConviteGrupo(tel, nome, g)));
+        botao('Cancelar', '#334155');
+        document.body.appendChild(modal);
+    },
+
+    _enviarConviteGrupo(tel, nome, grupo) {
+        if (!grupo.link) return alert(`Configure o link do grupo ${grupo.rotulo} nas configurações do admin.`);
         let num = (tel || '').replace(/\D/g, '');
         if (!num) return alert('Este aluno não tem telefone cadastrado.');
         if (num.startsWith('55') && num.length >= 12) num = num.slice(2);
         const primeiroNome = (nome || '').split(' ')[0];
-        const msg = `Olá, ${primeiroNome}! 👋\n\nEntre no grupo da *Gaditas Academy* pelo link abaixo:\n\n${link}`;
+        const msg = `Olá, ${primeiroNome}! 👋\n\nEntre no grupo de *${grupo.rotulo}* da *Gaditas Academy* pelo link abaixo:\n\n${grupo.link}`;
         window.open(`https://wa.me/55${num}?text=${encodeURIComponent(msg)}`, '_blank');
     },
 

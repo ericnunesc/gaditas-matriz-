@@ -13371,6 +13371,12 @@ if (cardId === 'card-aniversariantes-admin' && typeof aniversario !== 'undefined
         const card = document.getElementById('meu-status-card'); if (!card) return;
         if(auth.role === 'aluno' || auth.role === 'professor') {
             const doc = await db.collection("alunos").doc(auth.currentUser.id).get(); if(!doc.exists) return; const d = doc.data();
+            if (auth.role === 'aluno') notificacaoPerfil.mostrar(card, {
+                temToken: !!d.fcmToken,
+                registrar: () => auth._registrarFcmToken(),
+                lerToken: async () => (await db.collection('alunos').doc(auth.currentUser.id).get()).data()?.fcmToken
+            });
+            else document.getElementById('card-ativar-notificacoes')?.remove();
             const s = academia.verificarMeta(d); const eng = academia.calcularEngajamento(d.historico); const f = Math.max(s.meta - (d.aulas || 0), 0);
             const anoAtual = new Date().getFullYear();
             const idadeAtleta = d.nascimento ? (anoAtual - new Date(d.nascimento).getFullYear()) : 99;
